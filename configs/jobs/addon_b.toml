@@ -1,0 +1,21 @@
+# Add-on run B (Nov 21): A's fabs, methods, rankers, library and cases carry on for 21
+# more days; a new segment's fault plan. Same settings as addon_a.toml (a continued run
+# refuses other settings). human_mode, machine_engineers and watch_2sigma are built, not
+# signed off, so it runs with dev = true.
+
+[run.job]
+seed = 750904                   # drawn at launch, Nov 21 add-on run
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"   # recorded runs used WM1 (since removed): rerun only on their code
+explorer = true
+dev = true
+continue_from = "faa671052958"          # placeholder: run A's job id (scripts/run_jobs.py --ids)
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+llm = "ollama"               # LLM_REMOTE_URL / LLM_REMOTE_TOKEN from scripts/colab_llm.sh env
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma"]

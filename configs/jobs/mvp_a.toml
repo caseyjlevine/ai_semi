@@ -1,0 +1,20 @@
+# MVP run A (Nov 18): one fab, one hidden bad chamber, 21 days, all five arms,
+# the real local model (gpt-oss:20b) on the Colab GPU; fab, sandbox and scoring on the VM.
+# Job id before running: see scripts/run_jobs.py --ids.
+
+[run.job]
+seed = 386275                   # drawn at launch, Nov 18 MVP run
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "spc", "commonality", "fixed_script", "agents"]
+ranker = "wm2"   # recorded runs used WM1 (since removed): rerun only on their code
+explorer = true
+dev = false
+
+[agents.team]
+llm = "ollama"               # LLM_REMOTE_URL / LLM_REMOTE_TOKEN from scripts/colab_llm.sh env
+
+[agents.roles]
+search = ["compare", "run_python", "request_metrology"]
+test = ["compare", "run_python", "claim", "set_threshold"]
+critic = ["review"]

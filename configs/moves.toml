@@ -1,0 +1,5 @@
+# Finished runs move to the shared folder, which is the Mac's own disk. If the copy
+# would leave less than this much free, nothing is copied: the run stays on the VM and
+# the log says so (set Nov 28, with 42 GB free, 98% full). Not a run input: no job id
+# reads this file.
+min_free_gb = 20.0   # GB (10^9 bytes) a move must leave free on the shared folder

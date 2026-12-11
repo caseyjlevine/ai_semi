@@ -1,0 +1,38 @@
+# Carried-context chain on Gemini, block 1 of 3 (Nov 24): days 1-21 (0.0 -> 504.0 h), a
+# fresh start, on the same fab as the 85-day chain's block 1 (be1c88a8ba26: same seed).
+# Everything else as ctx_gemini_d.toml.
+
+[run.job]
+seed = 182561                    # block 1's seed (be1c88a8ba26)
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"
+explorer = true
+dev = true
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+llm = "gemini"
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context"]
+window = 65536
+
+[agents.budgets]
+per_role_wake_budget = true
+tokens_per_wake = 32000
+tool_calls_per_wake = 4
+role_tool_calls = {search = 3, test = 4, critic = 3}
+llm_calls_per_shift = 64
+
+[agents.gemini]
+model = "gemini-4-neon-medium"
+max_usage_frac = 0.90
+
+[agents.role_llm]
+search = {llm = "gemini", model = "gemini-3.8-flash-medium"}
+test = {llm = "gemini", model = "gemini-4-neon-medium"}
+critic = {llm = "gemini", model = "gemini-4-neon-medium"}
+compact = {llm = "gemini", model = "gemini-3.8-flash-medium"}

@@ -1,0 +1,10 @@
+# Style guide section 1: ruff format and check, 88 characters, Python 3.12.
+line-length = 88
+target-version = "py312"
+extend-exclude = ["sealed_faults"]
+
+[lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[lint.isort]
+known-first-party = ["ai_semi", "wm2"]

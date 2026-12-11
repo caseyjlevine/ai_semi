@@ -1,0 +1,41 @@
+# Carried-context chain on Gemini on the "036" fab (faults in real units and spec-based
+# pass/fail), block 2 of 2, Nov 25: days 22-42 (504.0 -> 1008.0 h), continuing
+# ctx_gemini_036_1.toml. Settings as ctx_gemini_2.toml, so it pairs with 719796bda292;
+# only the code differs (9a717147f810). continue_from is ctx_gemini_036_1.toml's job id
+# on that code (`run_jobs.py --ids`).
+
+[run.job]
+seed = 72240                    # ctx_gemini_2's seed (719796bda292)
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"
+explorer = true
+dev = true
+continue_from = "a95d42ff8480"
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+llm = "gemini"
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context"]
+window = 65536
+
+[agents.budgets]
+per_role_wake_budget = true
+tokens_per_wake = 32000
+tool_calls_per_wake = 4
+role_tool_calls = {search = 3, test = 4, critic = 3}
+llm_calls_per_shift = 64
+
+[agents.gemini]
+model = "gemini-4-neon-medium"
+max_usage_frac = 0.90
+
+[agents.role_llm]
+search = {llm = "gemini", model = "gemini-3.8-flash-medium"}
+test = {llm = "gemini", model = "gemini-4-neon-medium"}
+critic = {llm = "gemini", model = "gemini-4-neon-medium"}
+compact = {llm = "gemini", model = "gemini-3.8-flash-medium"}

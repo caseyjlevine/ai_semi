@@ -1,0 +1,76 @@
+# Method settings. Values carried over from the old baselines.toml and calibration.toml.
+
+[spc]
+ewma_lambda = 0.2
+phase1_n = 8                 # lots (or readings) learned after each reset
+start_alpha = 0.0027         # Shewhart's 3 sigma, two-sided
+lead_window_h = 24.0
+recency_h = 12.0
+
+# In-run threshold (adaptive conformal inference in log space).
+[threshold]
+target_per_week = 0.5        # wrong inspections a week the rule aims for
+step = 0.5
+period_h = 24.0
+alpha_min = 1e-30
+alpha_max = 0.5
+rate_window_h = 168.0        # for the logged per-week rate
+
+# The fixed screening workflow (old baselines.toml [commonality]).
+[commonality]
+start_alpha = 0.01           # BH-adjusted p threshold; moves with the run's verdicts
+window_h = 168.0             # lots sorted this recently are screened
+low_yield_frac = 0.9         # a lot is low-yield below this pass fraction
+min_lots = 3                 # entities with fewer lots in the window are not tested
+
+# Commit-then-reveal checker (fixed script and agents' claims).
+[checker]
+start_alpha = 0.05           # accept at E >= 1/alpha; moves with the run's verdicts
+kappa = 0.5                  # Vovk's calibrator e = kappa p^(kappa - 1)
+window_h = 24.0              # each fresh evaluation window (time-and-attention runs: 8)
+# A window per view (one checker setting for both arms):
+# depth readings come on slots 1 and 13 only, so in block 4 74% of 8 h chamber-windows
+# held fewer than min_n depth rows (32% at 12 h, 2% at 24 h). E.g. {depth = 24.0}.
+view_window_h = {}
+baseline_h = 168.0           # the entity's earlier level before the claimed change
+lookback_h = 336.0           # past windows that form the in-run null
+expire_h = 120.0             # an open claim not accepted this long after its null can
+                             # support a pass (expire_h of windows beating it) is rejected
+max_open_h = 336.0           # ... and by this long after registration in any case
+min_n = 3                    # rows per entity on each side of a comparison
+
+# The fixed screening script (no LLM).
+[fixed_script]
+sweep_every_h = 8.0
+window_h = 24.0              # each screen compares the last day with the week before
+screen_p = 0.001             # two-sided normal p below which a finding is registered
+max_claims_per_sweep = 3
+trace_claims_per_sweep = 3   # separate places for the trace_stats screen
+lead_ttl_h = 72.0            # an accepted lead stays this long unless a verdict ends it
+metrology_per_sweep = 3      # depth readings the GP-EI chooser asks for (budget 20/day)
+# [view, entity type, entity column, value columns ([] = every value column)]
+screens = [
+    ["sensor", "etch_chamber", "chamber_id", []],
+    ["depth", "etch_chamber", "chamber_id", ["depth_resid"]],
+    ["defect", "etch_chamber", "chamber_id", ["defect_count", "edge_count"]],
+    ["depth", "metrology_tool", "metrology_tool_id", ["depth_dev"]],
+    ["film", "dep_tool", "tool_id", ["mean_um"]],
+    ["adi_cd", "scanner", "scanner_id", ["mean_um"]],
+]
+
+# The human arm's attention. Each tool has one engineer, who works one alarm or data
+# stream at a time: while building a model to detect gas-flow anomalies, the engineer
+# is not also building one for pressure. An alarm is acted on immediately.
+[human]
+one_at_a_time = false        # true: one alarm or data stream per tool at a time;
+                             # false: each machine's leads at once (blocks 1-5)
+# Each tool's data streams, one worked per script sweep in this turn order (a sensor's
+# lot means and its trace summaries are one stream; yield is commonality's).
+[human.streams]
+etch_chamber = ["rf_power_w", "chamber_pressure_mtorr", "gas_flow_sccm",
+                "oes_endpoint_au", "wall_temp_c", "depth", "defect", "yield"]
+dep_tool = ["film", "yield"]
+scanner = ["adi_cd", "yield"]
+metrology_tool = ["depth"]
+supplier = ["yield"]
+product = ["yield"]

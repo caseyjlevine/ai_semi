@@ -1,0 +1,2 @@
+# Everything under lfs/ is stored with Git LFS.
+lfs/** filter=lfs diff=lfs merge=lfs -text

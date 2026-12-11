@@ -1,0 +1,182 @@
+# Features and their sign-off. A plug-in runs in a real job only once its feature is
+# "signed_off" (by the author); "built" features run only with job.dev = true.
+
+[core]
+plugins = ["fab", "source_process", "scheduled", "engineer", "throughput", "status_quo"]
+description = "Fab line as a data source, the loop, engineer, ranker, scorer, money, job"
+tests = ["test_contracts.py", "test_fab.py", "test_orchestrator.py", "test_scoring.py", "test_job.py", "test_required.py"]
+status = "signed_off"  # Nov 17
+
+[adapters]
+plugins = ["course_vm", "bosch", "wm811k", "secom", "wafer_sort"]
+description = "Dataset adapters: course VM, BOSCH, WM-811K, SECOM, synthetic wafer sort"
+tests = ["test_adapters.py", "test_contracts.py"]
+status = "signed_off"  # Nov 17
+
+[spc]
+plugins = ["spc"]
+description = "EWMA SPC per chamber with the in-run threshold rule"
+tests = ["test_methods.py", "test_contracts.py"]
+status = "signed_off"  # Nov 17
+
+[commonality]
+plugins = ["commonality"]
+description = "Fisher screens of low-yield lots against route and materials (BH-adjusted)"
+tests = ["test_commonality.py", "test_contracts.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[fixed_script]
+plugins = ["fixed_script"]
+description = "Screens every entity with compare, commits findings to the checker; GP-EI metrology"
+tests = ["test_fixed_script.py", "test_contracts.py", "test_required.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[agent_team]
+plugins = ["agents", "stub", "ollama", "run_python", "claim"]
+description = "LLM agents (roles, budgets) with Python in a bubblewrap sandbox; claims go to the checker"
+tests = ["test_agents.py", "test_sandbox.py", "test_contracts.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[compare]
+plugins = ["compare"]
+description = "Agents' compare tool: each entity's change against its own past, less the fleet's"
+tests = ["test_agents.py", "test_fixed_script.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[request_metrology]
+plugins = ["request_metrology"]
+description = "Agents ask for depth readings of wafers picked by GP expected improvement"
+tests = ["test_agents.py", "test_fixed_script.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[set_threshold]
+plugins = ["set_threshold"]
+description = "Agents set an alarm level (checker or watch-chart alpha) within the rule's bounds"
+tests = ["test_agents.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[critic]
+plugins = ["review"]
+description = "A critic role reviews every claim (keep or reject) before the checker counts it"
+tests = ["test_agents.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[monitors]
+plugins = ["monitors"]
+description = "Monitors from confirmed leads watch the entity and its sisters; a trip opens a claim"
+tests = ["test_agents.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[think_time]
+plugins = ["think_time"]
+description = "The agents' thinking time (tokens at fixed per-model rates) passes on the fab clock"
+tests = ["test_agents.py", "test_orchestrator.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[llm_cache]
+plugins = ["llm_cache"]
+description = "Ollama and Gemini replies cached by request hash, so replays and tests make no new calls"
+tests = ["test_agents.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[tool_library]
+plugins = ["tool_library", "library_tool"]
+description = "Claims that end in a repair become library tools for every agent (append-only)"
+tests = ["test_agents.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[case_memory]
+plugins = ["case_memory"]
+description = "One case per verdict on the team's claims; the nearest past cases go into each wake"
+tests = ["test_agents.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[data_mask]
+plugins = ["data_mask"]
+description = "Hide whole sources or columns from every arm's method (IDs, times, verdicts stay)"
+tests = ["test_mask.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[wm2_ranker]
+plugins = ["wm2"]
+description = "Bridge to the standalone WM2 (E4): leads ranked by WM2's predicted wafers saved"
+tests = ["test_wm2_ranker.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[continued_runs]
+plugins = ["continue_from"]
+description = "continue_from: each arm's fab, method state, tool library and cases carry on into a new segment"
+tests = ["test_fab.py", "test_agents.py", "test_job.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[explorer_export]
+plugins = ["explorer_export"]
+description = "After scoring, the explorer page's run file (explorer_run/2): events verbatim, score, truth, inputs, capped data samples"
+tests = ["test_explorer.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[workers_shards]
+plugins = ["job_pool"]
+description = "scripts/run_jobs.py: job files run --workers N at a time, --shard k/n takes every n-th file"
+tests = ["test_job.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[app]
+plugins = ["app"]
+description = "app/app.py: Gradio replay of a recorded run's explorer file (no LLM calls)"
+tests = ["test_app.py"]
+status = "signed_off"  # Nov 17: approved with the MVP
+
+[human_mode]
+plugins = ["human"]
+description = "One copy: SPC, the fixed script and commonality; each machine's leads taken in turn"
+tests = ["test_methods.py", "test_job.py"]
+status = "built"  # Nov 21; awaiting sign-off
+
+[machine_engineers]
+plugins = ["machine_engineers"]
+description = "engineers_per_machine >= 1: each machine's engineers take its leads at once"
+tests = ["test_orchestrator.py", "test_job.py"]
+status = "built"  # Nov 21; awaiting sign-off
+
+[watch_2sigma]
+plugins = ["watch_2sigma"]
+description = "The agents' watch chart starts at 2 sigma (alpha 0.0455), then moves with verdicts"
+tests = ["test_agents.py"]
+status = "built"  # Nov 21; awaiting sign-off
+
+[carried_context]
+plugins = ["carried_context"]
+description = "Each agent keeps its conversation for the run; a compact agent summarises it to 20% of the window at 80%"
+tests = ["test_conversation.py"]
+status = "built"  # Nov 21; awaiting sign-off
+
+[world_model_tool]
+plugins = ["world_model"]
+description = "Agents query WM2 for counterfactual wafer savings, ensemble spread, pending-lot fail risk and stage blame"
+tests = ["test_agents.py", "test_wm2_ranker.py"]
+status = "built"  # Nov 21; awaiting sign-off
+
+[gemini_llm]
+plugins = ["gemini"]
+description = "Google Gemini via Antigravity CLI (agy stream-json) with 90% 5h/weekly quota pause guard"
+tests = ["test_agents.py", "test_contracts.py"]
+status = "built"  # Nov 22; awaiting sign-off
+
+[model_claims]
+plugins = ["model_claims"]
+description = "A claim's code may fit(tables) once, at claim time; checks score value(frame, state); torch and sklearn in the jail"
+tests = ["test_sandbox.py", "test_agents.py"]
+status = "built"  # Nov 25; awaiting sign-off
+
+[past_work]
+plugins = ["past_work", "past"]
+description = "A store of earlier blocks' models, claims, code and inspections; the past tool looks it up, and claim or run_python reuses a model"
+tests = ["test_past.py", "test_kept.py"]
+status = "built"  # Nov 26; awaiting sign-off
+
+[gpu_fit]
+plugins = ["gpu_fit"]
+description = "With model_claims: a claim's fit(tables) runs on the Colab GPU (token proxy /fit); scoring stays in the jail"
+tests = ["test_gpu.py", "test_sandbox.py", "test_colab_start.py"]
+status = "built"  # Nov 25; awaiting sign-off

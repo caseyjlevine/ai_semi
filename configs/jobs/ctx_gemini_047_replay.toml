@@ -1,0 +1,48 @@
+# Replay of the earlier role-text replay (job c758ef34b4e7: block 1's fab, seed 182561,
+# days 21, arms status_quo and agents) with the changes that make training a model a
+# normal agent step (Nov 26):
+# - search.md and test.md make a model (virtual metrology) a normal step before a claim,
+#   with the run_python and claim tool lines saying where a fit runs;
+# - "model_claims" and "gpu_fit" on, as in blocks 2-3 (fits start Colab on demand);
+# - each role's own tool calls raised: role_tool_calls search 6, test 8, critic 3 (were
+#   3, 4, 3) and llm_calls_per_shift 128 (was 64); per_role_wake_budget = true, written
+#   out;
+# - [agents.sandbox] mem_mb back to the default 4096 (the earlier replay pinned block
+#   1's 2048), the room torch fits were measured to need, as in blocks 2-4.
+# Everything else as c758ef34b4e7, including compact_to = 0.1.
+
+[run.job]
+seed = 182561                    # ctx_gemini_1's seed (f985e8d3fa95)
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "agents"]
+ranker = "wm2"
+explorer = true
+dev = true
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+llm = "gemini"
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context", "model_claims", "gpu_fit"]
+window = 65536
+compact_to = 0.1                # block 1's (the default became 0.2 for block 2)
+
+[agents.budgets]
+per_role_wake_budget = true
+tokens_per_wake = 32000
+tool_calls_per_wake = 4
+role_tool_calls = {search = 6, test = 8, critic = 3}  # raised from 3, 4, 3
+llm_calls_per_shift = 128                             # raised from 64
+
+[agents.gemini]
+model = "gemini-4-neon-medium"
+max_usage_frac = 0.90
+
+[agents.role_llm]
+search = {llm = "gemini", model = "gemini-3.8-flash-medium"}
+test = {llm = "gemini", model = "gemini-4-neon-medium"}
+critic = {llm = "gemini", model = "gemini-4-neon-medium"}
+compact = {llm = "gemini", model = "gemini-3.8-flash-medium"}

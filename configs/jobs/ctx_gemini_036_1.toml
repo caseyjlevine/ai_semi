@@ -1,0 +1,39 @@
+# Carried-context chain on Gemini on the "036" fab (faults in real units and spec-based
+# pass/fail), block 1 of 2, Nov 25: days 1-21 (0.0 -> 504.0 h), a fresh start. Settings
+# as ctx_gemini_1.toml, so it pairs with f985e8d3fa95; only the code differs
+# (9a717147f810). The 036 settings live in fab.toml, with no switch.
+
+[run.job]
+seed = 182561                    # ctx_gemini_1's seed (f985e8d3fa95)
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"
+explorer = true
+dev = true
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+llm = "gemini"
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context"]
+window = 65536
+
+[agents.budgets]
+per_role_wake_budget = true
+tokens_per_wake = 32000
+tool_calls_per_wake = 4
+role_tool_calls = {search = 3, test = 4, critic = 3}
+llm_calls_per_shift = 64
+
+[agents.gemini]
+model = "gemini-4-neon-medium"
+max_usage_frac = 0.90
+
+[agents.role_llm]
+search = {llm = "gemini", model = "gemini-3.8-flash-medium"}
+test = {llm = "gemini", model = "gemini-4-neon-medium"}
+critic = {llm = "gemini", model = "gemini-4-neon-medium"}
+compact = {llm = "gemini", model = "gemini-3.8-flash-medium"}

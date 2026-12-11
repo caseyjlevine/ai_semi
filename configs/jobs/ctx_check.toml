@@ -1,0 +1,26 @@
+# Carried-context check (Nov 21): 1 day against the real model server before A, with the
+# add-on run's settings plus each agent keeping its conversation. human_mode,
+# machine_engineers, watch_2sigma and carried_context are built, not signed off, so it
+# runs with dev = true.
+
+[run.job]
+seed = 1
+days = 1
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"   # recorded runs used WM1 (since removed): rerun only on their code
+explorer = true
+dev = true
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+llm = "ollama"               # LLM_REMOTE_URL / LLM_REMOTE_TOKEN from scripts/colab_llm.sh env
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context"]
+window = 65536               # role window: test reaches 80% (~52k) around day 20
+
+# Role window is 65,536 while the server runs at 131,072 so compact calls have ~77k
+# tokens of room without reloading the model.
+[agents.llm.options]
+num_ctx = 131072

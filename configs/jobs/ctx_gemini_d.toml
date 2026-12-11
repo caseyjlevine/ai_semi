@@ -1,0 +1,40 @@
+# Carried-context run D on Gemini (Nov 22): days 63-85 (1512.0 -> 2040.0 h), continuing
+# run C (ef161ee00018, gpt-oss, days 43-63). Features and window as ctx_c.toml; Gemini
+# settings as ctx_gemini_a.toml. Run C predates Nov 22: its pools keys and checker
+# settings are mapped to today's and listed in provenance (settings_mapped).
+
+[run.job]
+seed = 816985                   # drawn at launch, Nov 22
+scenario = "single_bad_chamber"
+days = 22
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"
+explorer = true
+dev = true
+continue_from = "ef161ee00018"
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+llm = "gemini"
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context"]
+window = 65536
+
+[agents.budgets]
+per_role_wake_budget = true
+tokens_per_wake = 32000
+tool_calls_per_wake = 4
+role_tool_calls = {search = 3, test = 4, critic = 3}
+llm_calls_per_shift = 64
+
+[agents.gemini]
+model = "gemini-4-neon-medium"
+max_usage_frac = 0.90
+
+[agents.role_llm]
+search = {llm = "gemini", model = "gemini-3.8-flash-medium"}
+test = {llm = "gemini", model = "gemini-4-neon-medium"}
+critic = {llm = "gemini", model = "gemini-4-neon-medium"}
+compact = {llm = "gemini", model = "gemini-3.8-flash-medium"}

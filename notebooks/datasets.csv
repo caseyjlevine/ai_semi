@@ -1,0 +1,8 @@
+dataset,kind,what it fills in the simulator
+"Course virtual metrology (course Module 7)",synthetic (course),"Etch chambers: the 5 main-etch sensor means, CD on measured wafers, the gauge spread"
+"Course VM 1 Hz traces (course Module 7)",synthetic (course),"Each wafer's 100-second trace profile and its per-second noise, when traces are on"
+"Course homework 1 FDC signals (course Module 2)",synthetic (course),"Five assumed main-etch trace shapes, scaled by shape_k"
+"BOSCH plasma etch (Zenodo 10.5281/zenodo.17122442)",real,"Etch depth offsets on the first 10 wafers after a wet clean (one curve per real lot)"
+"SECOM (UCI)",real,"Deposition tool sensors: 8 complete features, z-scored, in time order"
+"WM-811K (course Module 3 subset)",real,"Defect maps: in-line maps of a defect fault, failing maps at sort"
+"Wafer sort (seeded generator)",synthetic (made here),"Sort measurements: Vt offset and log leakage (the course has no sort set)"

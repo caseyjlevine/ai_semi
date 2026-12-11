@@ -1,0 +1,22 @@
+# Where each dataset lives (read-only) and how its adapter reads it.
+
+[course_vm]
+dir = "Module 7 Virtual Metrology/data"   # under the course site clone (coursework use only)
+step = "main_etch"                        # sensor means of this recipe step become columns
+ridge = 1.0                               # VM fill-in for unmeasured wafers (ridge penalty)
+
+[bosch]
+file = "raw/bosch/Si_Oxide_etch_9_points.csv"   # Zenodo 10.5281/zenodo.17122442, CC BY 4.0
+
+[wm811k]
+stem = "wm811k_patterns"                  # data/fitted/wm811k_patterns (WM-811K masks by class)
+
+[secom]
+dir = "raw/secom"                         # UCI SECOM, CC BY 4.0
+features = 8                              # least-missing, non-constant features kept
+
+[wafer_sort]
+# SYNTHETIC parametric generator (no public wafer-sort parametric data): [mean, wafer SD]
+rows = 2000
+vt_mv = [0.0, 6.0]
+leak_log = [-9.0, 0.08]

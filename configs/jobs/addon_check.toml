@@ -1,0 +1,19 @@
+# Add-on run check (Nov 21): 1 day against the real model server before A, with the three
+# copies (waiting for sort, human mode, agents), one engineer per machine and the agents'
+# watch chart at 2 sigma, on code 3a491cc5c684. human_mode, machine_engineers and
+# watch_2sigma are built, not signed off, so it runs with dev = true.
+
+[run.job]
+seed = 1
+days = 1
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"   # recorded runs used WM1 (since removed): rerun only on their code
+explorer = true
+dev = true
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+llm = "ollama"               # LLM_REMOTE_URL / LLM_REMOTE_TOKEN from scripts/colab_llm.sh env
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma"]

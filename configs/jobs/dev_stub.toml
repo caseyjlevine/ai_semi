@@ -1,0 +1,8 @@
+# A quick development run: 2 days, all five arms, the stub model (no LLM calls).
+
+[run.job]
+dev = true  # past_work and world_model_tool are built, not signed off
+seed = 11
+days = 2
+arms = ["status_quo", "spc", "commonality", "fixed_script", "agents"]
+explorer = true

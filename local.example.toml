@@ -1,0 +1,8 @@
+# Copy to local.toml (untracked) to name this machine's paths. Every key is optional:
+# without it, everything stays inside the repo. Relative paths are from the repo.
+data = "data"                              # input data (README "Data"); read only
+course = "data/course"                     # the course site's AI4Semi/notebooks folder
+results = "results"                        # where new results go (AI_SEMI_RESULTS wins)
+earlier_results = []                       # results folders of earlier code; read only
+archive = ""                               # earlier code, for the WM2 regression test
+colab_cli = ""                             # the Colab CLI, for gpu_fit's start ("": the default)

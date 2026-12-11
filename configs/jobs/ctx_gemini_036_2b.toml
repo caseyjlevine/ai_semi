@@ -1,0 +1,45 @@
+# Block 2 again: replaces 668749b2dbf9 (ctx_gemini_036_2.toml), stopped at fab hour 885
+# on Nov 25. Days 22-42 (504.0 -> 1008.0 h), continuing ctx_gemini_036_1.toml's run
+# a95d42ff8480; settings as ctx_gemini_036_2.toml plus "model_claims" (agents fit models
+# once at claim time), with their fits on the Colab GPU ("gpu_fit"). New code: rows
+# carried on continue, results on the VM disk, the model claims, and compact_to = 0.2.
+# Restarted Nov 25 after bbaa3caac50e was stopped at 18:30: same settings, new code (the
+# compact limit given in characters).
+# Restarted again after c6f7355febb4 was stopped at 19:19, 576 h: same settings; the
+# compact ask is 90% of the checked limit.
+
+[run.job]
+seed = 72240                    # ctx_gemini_2's seed (719796bda292)
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"
+explorer = true
+dev = true
+continue_from = "a95d42ff8480"
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+llm = "gemini"
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context", "model_claims", "gpu_fit"]
+window = 65536
+
+[agents.budgets]
+per_role_wake_budget = true
+tokens_per_wake = 32000
+tool_calls_per_wake = 4
+role_tool_calls = {search = 3, test = 4, critic = 3}
+llm_calls_per_shift = 64
+
+[agents.gemini]
+model = "gemini-4-neon-medium"
+max_usage_frac = 0.90
+
+[agents.role_llm]
+search = {llm = "gemini", model = "gemini-3.8-flash-medium"}
+test = {llm = "gemini", model = "gemini-4-neon-medium"}
+critic = {llm = "gemini", model = "gemini-4-neon-medium"}
+compact = {llm = "gemini", model = "gemini-3.8-flash-medium"}

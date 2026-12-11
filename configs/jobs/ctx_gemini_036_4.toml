@@ -1,0 +1,58 @@
+# Block 4 of the Gemini chain on the "036" fab: days 64-84 (1512.0 -> 2016.0 h),
+# continuing block 3 (ctx_gemini_036_3.toml's bb190d49020a). Settings as block 3 plus
+# the changes that make training a model a normal agent step (Nov 26):
+# - search.md and test.md make a model (virtual metrology) a normal step before a claim,
+#   with the run_python and claim tool lines saying where a fit runs, and a failed GPU
+#   start reported as the GPU being unavailable;
+# - each role's own tool calls raised: role_tool_calls search 6, test 8, critic 3 (were
+#   3, 4, 3) and llm_calls_per_shift 128 (was 64); per_role_wake_budget = true, written
+#   out;
+# - tokens_per_wake 64000 (was 32000), block 4 only: in the replay of these changes
+#   (ctx_gemini_047_replay.toml), test hit its tokens-per-wake limit 7 times.
+# Then kept code and past work (Nov 26): every agent code call is kept whole and can be
+# rerun, and past_work is on: blocks 1-3's claims with outcomes, code and inspections are
+# imported at the start; the agents get the `past` look-up tool and can reuse a past
+# model by its claim id (as is, or refit). Also: versions from loaded modules, a guarded
+# /tmp capture, and colab_llm.sh's start fix (a start waits up to 900 s for its forward,
+# and a failed start takes its runtime down).
+# Seed: drawn Nov 27 at 04:44 with Python's secrets.randbelow(900000) + 100000, after
+# the kept-code and past-work changes were frozen at d1ba3116f721 (the full suite 304 of
+# 312 at 27a7e20a04bb, its failures fixed or rerun). It differs from every seed in
+# configs/jobs. It replaces 693599 (drawn Nov 26, after the model-training changes were
+# frozen).
+
+[run.job]
+seed = 958232                   # drawn after the freeze (above)
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"
+explorer = true
+dev = true
+continue_from = "bb190d49020a"
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+llm = "gemini"
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context", "model_claims", "gpu_fit", "past_work"]
+window = 65536
+
+[agents.budgets]
+per_role_wake_budget = true
+tokens_per_wake = 64000                               # doubled from 32000
+tool_calls_per_wake = 4
+role_tool_calls = {search = 6, test = 8, critic = 3}  # raised from 3, 4, 3
+llm_calls_per_shift = 128                             # raised from 64
+
+[agents.gemini]
+model = "gemini-4-neon-medium"
+max_usage_frac = 0.90
+
+[agents.role_llm]
+search = {llm = "gemini", model = "gemini-3.8-flash-medium"}
+test = {llm = "gemini", model = "gemini-4-neon-medium"}
+critic = {llm = "gemini", model = "gemini-4-neon-medium"}
+compact = {llm = "gemini", model = "gemini-3.8-flash-medium"}

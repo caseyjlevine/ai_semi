@@ -1,0 +1,53 @@
+# Replication batch, Nov 28: baselines only (waiting for sort and the human arm, no LLM),
+# days 85-105 continued from block 4 (00d225e1caaf), under the time and attention rules
+# exactly as ctx_gemini_053_5a.toml, with a development seed and scenario of its own.
+# Round 01, scenario none, seed 916608. Seeds: numpy default_rng(20261128), 6 digits.
+[run.job]
+seed = 916608
+scenario = "none"
+days = 21
+arms = ["status_quo", "human"]
+ranker = "wm2"
+explorer = false
+dev = true
+continue_from = "00d225e1caaf"
+
+[run.engineer]
+engineers_per_machine = 1
+per_tool = true                 # an etch tool's two chambers share its engineer
+
+[fab.traces]
+enabled = true
+shape_k = 1.0
+
+[methods.checker]
+window_h = 8.0                  # claims checked every 8 h (was 24)
+view_window_h = {depth = 24.0}  # depth: 74% of 8 h chamber-windows had < 3 rows (block 4)
+
+[methods.human]
+one_at_a_time = true
+
+[agents.team]
+llm = "gemini"
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context", "model_claims", "gpu_fit", "past_work"]
+window = 65536
+sweep_every_h = 4.0             # was 24
+
+[agents.budgets]
+cap_trip_wakes = false          # every trip wakes the team (block 5: 28 a week)
+per_role_wake_budget = true
+tokens_per_wake = 64000                               # doubled from 32000
+tool_calls_per_wake = 4
+role_tool_calls = {search = 6, test = 8, critic = 3}  # raised from 3, 4, 3
+llm_calls_per_shift = 384       # 3 x 128, with the looks
+
+[agents.gemini]
+model = "gemini-4-neon-medium"
+max_usage_frac = 0.90
+
+[agents.role_llm]
+search = {llm = "gemini", model = "gemini-3.8-flash-medium"}
+test = {llm = "gemini", model = "gemini-4-neon-medium"}
+critic = {llm = "gemini", model = "gemini-4-neon-medium"}
+compact = {llm = "gemini", model = "gemini-3.8-flash-medium"}

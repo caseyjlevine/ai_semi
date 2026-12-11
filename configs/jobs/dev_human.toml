@@ -1,0 +1,16 @@
+# The three copies (waiting for sort, human mode, agents), one engineer per machine for
+# both, and the agents' watch chart at 2 sigma (Nov 21). These features are built, not
+# signed off, so the job runs only with dev = true (stub model, 2 days).
+
+[run.job]
+seed = 13
+days = 2
+arms = ["status_quo", "human", "agents"]
+explorer = true
+dev = true
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma"]

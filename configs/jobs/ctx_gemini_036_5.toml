@@ -1,0 +1,48 @@
+# Block 5 of the Gemini chain on the "036" fab: days 85-105 (2016.0 -> 2520.0 h),
+# continuing block 4 (ctx_gemini_036_4.toml's 00d225e1caaf), with these additions:
+# real ML model claims only on GPU, day saves, shared-folder moves, and 100-step 1 Hz
+# within-wafer sensor traces + 40 Module 7 step summaries alongside WM2.
+# Seed: drawn Nov 27 at 18:42 with Python's secrets.randbelow(900000) + 100000, after
+# the code stopped changing (those additions, the per-wafer spike and burst fix, and
+# defaults for state restored from block 4). It differs from every seed in configs/jobs.
+# Earlier draws: 141217 (09:44, before the changes), 821423 (run 7f6627e91548, stopped
+# 90 s in) and 366559 (run 7467f5caeaa2, failed at start-up on restored state).
+[run.job]
+seed = 454772                   # drawn after the code stopped changing (above)
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"
+explorer = true
+dev = true
+continue_from = "00d225e1caaf"
+
+[run.engineer]
+engineers_per_machine = 1
+
+[fab.traces]
+enabled = true
+shape_k = 1.0
+
+[agents.team]
+llm = "gemini"
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context", "model_claims", "gpu_fit", "past_work"]
+window = 65536
+
+[agents.budgets]
+per_role_wake_budget = true
+tokens_per_wake = 64000                               # doubled from 32000
+tool_calls_per_wake = 4
+role_tool_calls = {search = 6, test = 8, critic = 3}  # raised from 3, 4, 3
+llm_calls_per_shift = 128                             # raised from 64
+
+[agents.gemini]
+model = "gemini-4-neon-medium"
+max_usage_frac = 0.90
+
+[agents.role_llm]
+search = {llm = "gemini", model = "gemini-3.8-flash-medium"}
+test = {llm = "gemini", model = "gemini-4-neon-medium"}
+critic = {llm = "gemini", model = "gemini-4-neon-medium"}
+compact = {llm = "gemini", model = "gemini-3.8-flash-medium"}

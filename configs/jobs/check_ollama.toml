@@ -1,0 +1,17 @@
+# A short check against the real model server before the MVP runs: 1 day, two arms.
+
+[run.job]
+seed = 1
+days = 1
+arms = ["status_quo", "agents"]
+ranker = "wm2"
+explorer = true
+dev = false
+
+[agents.team]
+llm = "ollama"
+
+[agents.roles]
+search = ["compare", "run_python", "request_metrology"]
+test = ["compare", "run_python", "claim", "set_threshold"]
+critic = ["review"]

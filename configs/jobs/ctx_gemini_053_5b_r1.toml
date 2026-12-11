@@ -1,0 +1,68 @@
+# Run B, resumed (r1): ctx_gemini_053_5b.toml continued from job 27a4625cadc3's
+# last day saves (stopped Nov 28 for the past.py fix; agents 2,112.21 h). The settings
+# are B's, unchanged; B's own header follows.
+# Run B, high compute: as ctx_gemini_053_5a.toml (A), with the agents' compute turned up
+# a lot, to see whether it saves wafers (a fab adds compute more readily than
+# engineers). Window, the search, critic and compact models and the metrology budget
+# are A's.
+# Attention limits (Nov 27). In a real fab the agents can watch every data stream around
+# the clock; engineers could also staff 24/7, but nobody has them stare at every stream,
+# so each tool has one engineer, who works one alarm or data stream at a time:
+# - human: one engineer per tool, one alarm or data stream at a time; the script and
+#   commonality work one stream per tool per 8 h sweep, in turn;
+# - agents: every trip wakes them, a sweep every 2 h, 2,000 LLM calls a 24 h shift;
+# - both: one engineer per tool inspects; claims are checked on 8 h windows (depth 24 h).
+[run.job]
+seed = 454772                   # block 5's (ctx_gemini_036_5.toml)
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"
+explorer = true
+dev = true
+continue_from = "27a4625cadc3"
+
+[run.engineer]
+engineers_per_machine = 1
+per_tool = true                 # an etch tool's two chambers share its engineer
+
+[fab.traces]
+enabled = true
+shape_k = 1.0
+
+[methods.checker]
+window_h = 8.0                  # claims checked every 8 h (was 24)
+view_window_h = {depth = 24.0}  # depth: 74% of 8 h chamber-windows had < 3 rows (block 4)
+
+[methods.human]
+one_at_a_time = true
+
+[agents.team]
+llm = "gemini"
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context", "model_claims", "gpu_fit", "past_work"]
+window = 65536
+sweep_every_h = 2.0             # A: 4
+
+[agents.budgets]
+cap_trip_wakes = false          # every trip wakes the team (block 5: 28 a week)
+per_role_wake_budget = true
+tokens_per_wake = 256000        # A: 64,000
+tool_calls_per_wake = 4
+role_tool_calls = {search = 12, test = 20, critic = 6}  # A: 6, 8, 3
+llm_calls_per_shift = 2000      # A: 384
+
+[agents.gemini]
+model = "gemini-4-neon-medium"
+max_usage_frac = 0.90
+
+[agents.role_llm]
+search = {llm = "gemini", model = "gemini-3.8-flash-medium"}
+test = {llm = "gemini", model = "gemini-4-neon-high"}  # A: medium
+critic = {llm = "gemini", model = "gemini-4-neon-medium"}
+compact = {llm = "gemini", model = "gemini-3.8-flash-medium"}
+
+[agents.sandbox]
+wall_s = 300.0                  # A: 60 (one run_python call or claim's jail time, s)
+cpu_s = 300
+mem_mb = 8192                   # A: 4096

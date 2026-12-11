@@ -1,0 +1,43 @@
+# Caches and local environments
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv*/
+.DS_Store
+
+# Generated or large: run outputs, input data, sealed fault plans
+/results/
+/data/
+sealed/
+sealed_faults/
+
+# This machine's paths (README "Data"); local.example.toml shows the keys
+/local.toml
+
+# Notebooks: checkpoints Jupyter writes beside each notebook
+.ipynb_checkpoints/
+
+# Secrets: environment files (tokens are never stored in the repo)
+.env
+.env.*
+
+# Packaging: build outputs
+*.egg-info/
+build/
+dist/
+
+# Tools: type-checker and coverage outputs
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+
+# Logs and model weights
+*.log
+/models/

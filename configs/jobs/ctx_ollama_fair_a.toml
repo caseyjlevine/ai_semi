@@ -1,0 +1,42 @@
+# Apples-to-apples Days 1-21 open-weight (Ollama gpt-oss:20b on Colab GPU) run, Nov 22, so
+# that the free model is not short of resources: paired on seed 182561 with
+# ctx_gemini_a.toml under identical code_version (a7babe2a03c9), WM2 ranker/briefs/tool,
+# parallel_arms, per-role wake budgets, 20,000 num_predict ceiling (> Gemini's 15,760 max
+# reply while bounding gpt-oss thinking loops), timeout_s = 1800, and Colab GPU token rates.
+
+[run.job]
+seed = 182561
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"
+explorer = true
+dev = true
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+llm = "ollama"
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context"]
+window = 65536
+
+[agents.budgets]
+per_role_wake_budget = true
+tokens_per_wake = 32000
+tool_calls_per_wake = 4
+role_tool_calls = {search = 3, test = 4, critic = 3}
+llm_calls_per_shift = 64
+
+[agents.llm]
+timeout_s = 1800
+
+[agents.llm.options]
+num_ctx = 131072
+num_predict = 20000
+
+[agents.llm.rates."gpt-oss:20b"]
+prompt_tok_s = 190573.27
+gen_tok_s = 139.58
+source = "Colab A100-40GB, Ollama native median timings (n=423), 2026-11-21"

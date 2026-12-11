@@ -1,0 +1,28 @@
+# Carried-context run C (Nov 21): days 43-63 (1008.0 -> 1512.0 h), continuing run B
+# (e0a3a3905217) for 21 more days with full WM2 integration (ranker = "wm2", world_model
+# tool + wake brief, reroute / wet_clean counterfactuals, uncertainty-guided
+# request_metrology, scanner + gauge_offset support).
+
+[run.job]
+seed = 197187                   # drawn at launch, Nov 21 WM2 continuation
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"
+explorer = true
+dev = true
+continue_from = "e0a3a3905217"
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+llm = "ollama"               # LLM_REMOTE_URL / LLM_REMOTE_TOKEN from scripts/colab_llm.sh env
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context"]
+window = 65536               # role window: test reaches 80% (~52k) around day 20
+
+# Role window is 65,536 while the server runs at 131,072 so compact calls have ~77k
+# tokens of room without reloading the model.
+[agents.llm.options]
+num_ctx = 131072

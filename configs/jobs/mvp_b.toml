@@ -1,0 +1,20 @@
+# MVP run B (Nov 18): A's fabs, methods, rankers, library and cases carry on for
+# 21 more days (21 + 21 = 42 consecutive days); a new segment's fault plan.
+
+[run.job]
+seed = 374421                   # drawn at launch, Nov 18 MVP run
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "spc", "commonality", "fixed_script", "agents"]
+ranker = "wm2"   # recorded runs used WM1 (since removed): rerun only on their code
+explorer = true
+dev = false
+continue_from = "494c85e07bee"           # placeholder: run A's job id (scripts/run_jobs.py --ids)
+
+[agents.team]
+llm = "ollama"
+
+[agents.roles]
+search = ["compare", "run_python", "request_metrology"]
+test = ["compare", "run_python", "claim", "set_threshold"]
+critic = ["review"]

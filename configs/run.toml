@@ -1,0 +1,48 @@
+# One job: a source, its arms (methods, paired on the same seed), and the loop.
+
+[job]
+seed = 5001
+scenario = "single_bad_chamber"
+days = 21
+source = "fab"
+arms = ["status_quo", "spc"]
+ranker = "throughput"
+maintenance = "scheduled"
+reference = "status_quo"     # the waiting-for-sort arm every saving is priced against
+dev = false                  # true lets plug-ins that are not signed off run
+hide = []                    # data masks: sources ("sensor") or "source.column"
+continue_from = ""           # a finished job's id: each arm's fab and method carry on
+explorer = false             # write the explorer page's run file after scoring
+parallel_arms = true         # run each arm in its own child process concurrently
+
+[orchestrator]
+step_h = 1.0
+top_k = 5
+inspect_window_h = 2.0
+recommend_cooldown_h = 24.0
+false_lead_cooldown_h = 48.0
+
+[ranker]
+window_h = 24.0              # throughput window
+horizon_h = 24.0             # wafers at risk = throughput x this
+
+# WM2 (ranker = "wm2"): the standalone src/wm2 package.
+[ranker.wm2]
+inspect_h = 2.0              # the inspection an "act" plan holds the entity for
+horizon_h = 144.0            # WM2's cohort window after a decision (old wm2.toml)
+max_drain_h = 168.0
+loss_start_prob = 0.05       # excess fail probability counted as out of spec
+min_sorted_lots = 50         # sorted lots before WM2's learned fail head is used
+min_link_readings = 50       # depth readings before the depth-to-sort link is set
+model = {}                   # overrides of WM2's [model] settings (wm2_model.toml)
+online = { members = 5 }     # 5-member ensemble for uncertainty-guided metrology
+
+[engineer]
+inspect_delay_h = 2.0
+gauge_study_h = 4.0
+# 0: one engineer for the whole fab (the MVP runs); n >= 1: n per machine, so leads on
+# different machines never wait for each other (human mode needs >= 1).
+engineers_per_machine = 0
+# One engineer per tool: an etch tool's two chambers share its engineers (both arms);
+# false: one per chamber (blocks 1-5).
+per_tool = false

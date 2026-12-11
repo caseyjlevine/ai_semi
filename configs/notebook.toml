@@ -1,0 +1,27 @@
+# The runs the notebook and the demo ship with, as lfs/runs/<id>/explorer_run.json
+# (Git LFS), each with its label and where its score comes from (checked by
+# scripts/prepare_notebook_runs.py against the run's own score.json). All five continue
+# the day-84 fab (README, "Reproducing the report's runs") and are scored by this code,
+# which does not price wet-clean downtime.
+folder = "lfs/runs"
+example = "206462365b62"  # the run sections 3 to 5 look at closely
+
+[runs.206462365b62]
+label = "Rerun 1: a single bad chamber, with the agents (Gemini)"
+score = "this code's scorer, equal to the run's own score.json"
+
+[runs.95ba938d1206]
+label = "Batch fab: a single bad chamber (no agents)"
+score = "this code's scorer, equal to the run's own score.json"
+
+[runs.fe4bc439645a]
+label = "Batch fab: no fault (no agents)"
+score = "this code's scorer, equal to the run's own score.json"
+
+[runs.77784aca8a92]
+label = "Batch fab: a confounded tool pair (no agents)"
+score = "this code's scorer, equal to the run's own score.json"
+
+[runs.3b40f063472f]
+label = "Batch fab: defects after a wet clean (no agents)"
+score = "this code's scorer, equal to the run's own score.json"

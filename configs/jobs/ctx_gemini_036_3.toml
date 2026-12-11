@@ -1,0 +1,41 @@
+# Block 3 of the Gemini chain on the "036" fab: days 43-63 (1008.0 -> 1512.0 h),
+# continuing block 2 (ctx_gemini_036_2b.toml's eb224eeb7ff7). Settings as block 2. New
+# code: the compact limit stated plainly as the message's last words; the Colab GPU
+# started at the first fit; the agents' claim bar moving with wrong inspections from the
+# first claim; and the new search and test role text.
+
+[run.job]
+seed = 197187                   # ctx_c's seed (days 43-63 of the ctx_a/ctx_b chain)
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"
+explorer = true
+dev = true
+continue_from = "eb224eeb7ff7"
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+llm = "gemini"
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context", "model_claims", "gpu_fit"]
+window = 65536
+
+[agents.budgets]
+per_role_wake_budget = true
+tokens_per_wake = 32000
+tool_calls_per_wake = 4
+role_tool_calls = {search = 3, test = 4, critic = 3}
+llm_calls_per_shift = 64
+
+[agents.gemini]
+model = "gemini-4-neon-medium"
+max_usage_frac = 0.90
+
+[agents.role_llm]
+search = {llm = "gemini", model = "gemini-3.8-flash-medium"}
+test = {llm = "gemini", model = "gemini-4-neon-medium"}
+critic = {llm = "gemini", model = "gemini-4-neon-medium"}
+compact = {llm = "gemini", model = "gemini-3.8-flash-medium"}

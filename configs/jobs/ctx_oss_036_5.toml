@@ -1,0 +1,40 @@
+# Block 5 again, on the free open-weight model (Nov 27): days 85-105 (2016.0 -> 2520.0
+# h), continuing block 4 (00d225e1caaf). It is the same job as ctx_gemini_036_5.toml
+# (same seed 454772, fab, traces, features and budgets); only the LLM differs: every role
+# runs gpt-oss:20b through Ollama on a Colab GPU. It runs beside the Gemini block 5, on
+# its own Colab runtime (session ai-semi-oss, port 11436, its own state folder).
+# Think time is charged at gpt-oss:20b's configured rates (agents.toml [llm.rates]), as in
+# the earlier gpt-oss runs.
+[run.job]
+seed = 454772                   # drawn after the code stopped changing (above)
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"
+explorer = true
+dev = true
+continue_from = "00d225e1caaf"
+
+[run.engineer]
+engineers_per_machine = 1
+
+[fab.traces]
+enabled = true
+shape_k = 1.0
+
+[agents.team]
+llm = "ollama"               # LLM_REMOTE_URL from scripts/colab_llm.sh (Colab GPU)
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context", "model_claims", "gpu_fit", "past_work"]
+window = 65536
+
+[agents.budgets]
+per_role_wake_budget = true
+tokens_per_wake = 64000                               # doubled from 32000
+tool_calls_per_wake = 4
+role_tool_calls = {search = 6, test = 8, critic = 3}  # raised from 3, 4, 3
+llm_calls_per_shift = 128                             # raised from 64
+[agents.llm]
+model = "gpt-oss:20b"
+[agents.llm.options]
+num_ctx = 131072             # as the earlier gpt-oss runs (ctx_b.toml): the 65,536 role window plus the reply

@@ -1,0 +1,29 @@
+# Carried-context run B (Nov 21): A's fabs, methods, rankers, library, cases and the
+# agents' conversations carry on for 21 more days; a new segment's fault plan. Same
+# settings as ctx_a.toml (a continued run refuses other settings). human_mode,
+# machine_engineers, watch_2sigma and carried_context are built, not signed off, so it
+# runs with dev = true.
+
+[run.job]
+seed = 72240                   # drawn at launch, Nov 21 carried-context run
+scenario = "single_bad_chamber"
+days = 21
+arms = ["status_quo", "human", "agents"]
+ranker = "wm2"   # recorded runs used WM1 (since removed): rerun only on their code
+explorer = true
+dev = true
+continue_from = "be1c88a8ba26"          # placeholder: run A's job id (scripts/run_jobs.py --ids)
+
+[run.engineer]
+engineers_per_machine = 1
+
+[agents.team]
+llm = "ollama"               # LLM_REMOTE_URL / LLM_REMOTE_TOKEN from scripts/colab_llm.sh env
+features = ["monitors", "tool_library", "case_memory", "think_time", "llm_cache", "watch_2sigma",
+            "carried_context"]
+window = 65536               # role window: test reaches 80% (~52k) around day 20
+
+# Role window is 65,536 while the server runs at 131,072 so compact calls have ~77k
+# tokens of room without reloading the model.
+[agents.llm.options]
+num_ctx = 131072

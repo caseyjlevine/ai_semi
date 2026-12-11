@@ -1,0 +1,56 @@
+# WM2, the fab-level world model (docs/world_model.md "WM2").
+#
+# The WM2 pool lives in data/wm2_pool/, apart from WM0/WM1's data/wm_pool/, so that
+# fit_world_models.py keeps fitting on exactly the episodes it was gated on.
+
+[pool]
+# Seeds: configs/seeds.toml pools.world_model_start onward, all 200.
+# Split by episode: first 140 train, next 20 validation, last 40 test (scored once).
+n_episodes = 200
+n_validation = 20
+n_test = 40
+# Train and validation keep the WM0/WM1 pool rule (even index fault-free, odd index
+# cycles the named types). Test seeds cycle none + the three types: 10 of each.
+# Never held-out (sealed) types. Test seeds must not overlap WM0/WM1 training seeds.
+named_types = ["single_bad_chamber", "confounded_tool_pair", "post_wet_clean_defects"]
+policy = "scheduled"
+index = "index_v2.json"          # versioned; index.json is the 120-episode v1 plan
+
+[tier2]
+# The training seeds rerun with a richer logging policy (holds and
+# reroutes up to 12 h, three times the rates), so the 12 h actions the gate tests are
+# seen in training. A WM2-only override of configs/sim_default.toml [policy.scheduled].
+folder = "wm2_pool_tier2"
+
+[tier2.policy_scheduled]
+random_hold_prob = 0.009         # 3 x 0.003
+hold_duration_h = [1, 12]
+random_clean_prob = 0.003        # 3 x 0.001
+random_reroute_prob = 0.003      # 3 x 0.001
+reroute_duration_h = [2, 12]
+
+[features]
+step_h = 1.0                     # one graph step per fab hour
+
+[intervention]
+# Scorer-side check (src/ai_semi/scoring/intervention.py): restore the simulator at a
+# decision point and run each action for real.
+horizon_h = 144.0                # cohort: lots started within this window (= sort delay used for ranking)
+max_drain_h = 168.0              # run on until the cohort is etched, at most this long
+replicates = 4                   # truth = mean over noise replicates
+random_points = 3                # uniform decision times per episode
+onset_offsets_h = [24.0, 72.0]   # extra decision times after each fault onset
+min_t_h = 168.0                  # one week of warm-up before the first decision
+policy = "scheduled"
+seed = 0
+# The first action must be the do-nothing baseline. In the simulator a hold queues the
+# chamber's work (routing uses fixed weights); a reroute moves the queue onto other
+# chambers. inspect_repair = hold for the inspection, then repair if the entity is a
+# culprit of an active fault (hold_2h alone tested nothing).
+actions = [
+    { name = "none", kind = "none" },
+    { name = "inspect_repair", kind = "inspect_repair", hours = 2.0 },
+    { name = "hold_12h", kind = "hold", hours = 12.0 },
+    { name = "reroute_12h", kind = "reroute", hours = 12.0 },
+    { name = "wet_clean", kind = "wet_clean" },
+]

@@ -1,0 +1,133 @@
+# The simulated line: dataset rows on machines over a lot timeline, plus perturbations.
+# Values carried over from the old configs/sim_default.toml unless marked NEW.
+
+[episode]
+days = 21
+mix_switch_frac = [0.35, 0.65]    # customer-mix switch drawn per segment in this window
+
+[layout]
+dep_wph = [12.0, 11.0, 13.0]
+scanner_wph = [14.0, 13.0, 15.0]
+etch_wph = [4.8, 4.4, 4.0, 4.6, 3.8, 4.2, 4.5, 3.6]   # 4 etch tools x 2 chambers
+gauges = 2
+affinity_weight = [1.5, 2.5]      # each dep tool prefers one chamber (confounded pair)
+
+[timeline]
+wafers_per_lot = 25
+lot_starts_per_day = 27.0         # Poisson mean (~80% etch utilization)
+transfer_h = 0.5                  # NEW: between steps (no queues)
+
+[pools]
+after_clean_wafers = 10           # wafers after a clean that get the post-clean offset
+reuse_jitter_sd = 0.3             # NEW: a reused row gets this x the pool SD added
+
+# Which adapter table fills each of the line's data roles (shapes: types.py ROLES).
+[pools.roles]
+etch = "course_vm"                # etch sensors and depth; scanner CDs; gauge spread
+after_clean = "bosch"             # the post-clean curve; "" switches it off
+dep = "secom"                     # deposition tool values
+maps = "wm811k"                   # defect maps by pattern class
+sort = "wafer_sort"               # sort parametrics
+
+[maintenance]
+policy = "scheduled"
+wet_clean_interval_wafers = 400   # NEW in wafers (was 80 RF-h x ~5 wafers/RF-h)
+interval_jitter_frac = 0.15
+wet_clean_duration_h = 6.0
+repair_duration_h = 8.0
+status_quo_repair_delay_h = 24.0   # a fault nobody finds is repaired this long after sort shows a bad lot
+# Waiting for sort: a lot run on the faulty machine during the fault
+# that fails more wafers than a p chart's 3-sigma upper limit (course Module 6 SPC
+# notebook, p chart of lot probe yield) at this healthy fail share. MEASURED: 5.0% of 40,926
+# wafers failed sort on fault-free 21-day lines, seeds 182561, 72240, 197187.
+sort_repair_fail_share = 0.050
+
+[observe]
+metrology_slots = [1, 13]
+metrology_delay_h = [2.0, 6.0]
+request_budget_per_day = 20
+inspection_slots = [2, 7, 12, 17, 22]
+inspection_delay_h = [1.0, 3.0]
+sort_delay_h = [120.0, 168.0]
+background_defect_frac = 0.004
+background_pattern_prob = 0.02
+background_patterns = ["Loc", "Edge-Loc", "Random", "Scratch"]
+background_pattern_thin = [0.2, 0.6]
+# ASSUMED (no dataset has film): every dep wafer gets a film reading, nominal x (1 +
+# film_sd_frac x the dep tool's SECOM feature number film_feature, z-scored); a dep
+# perturbation on "film" (in film SDs) shifts it. WM2 needs film to fit.
+film_nominal_um = 0.5
+film_sd_frac = 0.01
+film_feature = 0
+
+[spec]
+# Gate CD, nm: course Module 7 README, "target 45.0 nm and specification 43.0 - 47.0 nm".
+# One spec, on each wafer's final CD (fab/wafers.py): outside it, fault or not, a wafer
+# fails sort and gets a failing WM-811K map.
+cd_target_nm = 45.0
+cd_limits_nm = [43.0, 47.0]
+fail_patterns = ["Center", "Donut", "Edge-Loc", "Loc", "Random"]
+fail_min_frac = 0.25
+wafer_pass_die_yield = 0.80
+die_yield_noise_sd = 0.02
+
+# target depth um, base die yield
+[products]
+prod_a = [43.2, 0.93]
+prod_b = [38.9, 0.92]
+prod_c = [47.5, 0.91]
+prod_d = [41.0, 0.92]
+
+# die-yield offset, defect sensitivity
+[suppliers]
+sup_1 = [0.0, 1.0]
+sup_2 = [-0.01, 1.2]
+sup_3 = [-0.02, 1.5]
+
+[mix.before]
+products = { prod_a = 0.5, prod_b = 0.3, prod_c = 0.2 }
+suppliers = { sup_1 = 0.7, sup_2 = 0.3 }
+[mix.after]
+products = { prod_b = 0.3, prod_c = 0.3, prod_d = 0.4 }
+suppliers = { sup_2 = 0.5, sup_3 = 0.5 }
+
+[benign]
+enabled = true
+# ASSUMED (no dataset covers it; "long-term drift assumed and swept"): CD lost per 100
+# wafers since the clean, nm, drawn per chamber; 0.2-1.0 nm by a 400-wafer clean.
+drift_nm_per_100_wafers = [0.05, 0.25]
+drift_sensors = 2
+drift_sensor_gain = 1.0           # sensor SDs per measured CD SD of drift
+recalibrations = [2, 4]
+recipe_changes = [1, 2]
+offset_sd = [3.0, 6.0]            # sensor offsets, in the sensor's SDs (completed runs)
+new_product_share = 0.3
+post_clean_shift_prob = 0.15
+
+[faults]
+# ASSUMED range, nm: where the faulty tool's CD centres, from the CD target ([spec]), with
+# a random sign. 0.5 nm (half the measured CD SD, 0.96 nm) stays well inside the spec;
+# 4.0 nm centres it 2 nm past a limit, so nearly every wafer fails. A gauge fault reads
+# off by the size instead.
+size_nm = [0.5, 4.0]
+defect_p0 = [0.4, 1.0]             # post-wet-clean defects: the pattern's chance on the first wafer
+plan = ["first", "recur", "first", "recur"]
+first_onset_frac = [0.08, 0.30]
+gap_after_repair_h = [48.0, 168.0]
+nominal_event_duration_h = 200.0
+recur_same_chamber_prob = 0.5
+post_switch_unseen_share = 0.7
+named_types = ["single_bad_chamber", "confounded_tool_pair", "post_wet_clean_defects"]
+sensor_share = 0.5                 # two sensors move this many of their SDs per measured CD SD the CD moves
+confounded_sensor_share = 0.5
+chamber_ramp_h = 24.0
+defect_patterns = ["Edge-Ring", "Center", "Donut", "Edge-Loc"]
+defect_fade_wafers = [40, 100]
+scanner_ramp_h = 72.0
+gauge_ramp_h = 120.0
+
+[traces]
+# ASSUMED (swept with 0.0 as control): within-wafer 1 Hz trace shape peak
+# as a multiple of the event's own level move on that sensor.
+enabled = false
+shape_k = 1.0

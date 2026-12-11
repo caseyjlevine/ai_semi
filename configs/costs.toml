@@ -1,0 +1,48 @@
+# Money: what each method saves, in dollars. Values carried over from the old
+# world_model.toml [inspection_costs]; each pair is [low, high].
+
+# The wafer-cost range (CSET, Silicon Analysts); the first is the default.
+wafer_costs_usd = [1000.0, 17000.0]
+tool_hour_cost_usd = 300.0   # hold rule's floor for an idle tool hour
+
+[rates]
+sem_usd_per_h = [107.0, 250.0]
+fib_usd_per_sample = [700.0, 1400.0]
+engineer_usd_per_h = [55.0, 110.0]
+
+# Per inspection: tool down hours (priced at the tool's throughput x wafer cost; a
+# gauge's at the SEM rate), SEM hours, FIB samples, destroyed wafers, engineer hours.
+[inspection.chamber]
+down_h = [2.0, 24.0]
+sem_h = [1.0, 2.0]
+fib_samples = [0.0, 1.0]
+wafers_destroyed = [0.0, 1.0]
+engineer_h = [2.0, 8.0]
+
+[inspection.dep_tool]   # priced like an etch chamber (ASSUMED)
+down_h = [2.0, 24.0]
+sem_h = [1.0, 2.0]
+fib_samples = [0.0, 1.0]
+wafers_destroyed = [0.0, 1.0]
+engineer_h = [2.0, 8.0]
+
+[inspection.scanner]
+down_h = [2.0, 8.0]
+sem_h = [1.0, 4.0]
+fib_samples = [0.0, 0.0]
+wafers_destroyed = [0.0, 1.0]
+engineer_h = [2.0, 8.0]
+
+[inspection.material]   # a supplier lot or a product: no tool to take down
+down_h = [0.0, 0.0]
+sem_h = [1.0, 2.0]
+fib_samples = [0.0, 0.0]
+wafers_destroyed = [0.0, 1.0]
+engineer_h = [2.0, 8.0]
+
+[inspection.gauge]
+down_h = [4.0, 8.0]
+sem_h = [0.0, 0.0]
+fib_samples = [0.0, 0.0]
+wafers_destroyed = [0.0, 0.0]
+engineer_h = [2.0, 4.0]

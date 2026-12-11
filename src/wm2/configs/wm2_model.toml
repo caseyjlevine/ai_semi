@@ -1,0 +1,50 @@
+# WM2 factorized model: src/wm2/wm2_model.py.
+# Trained by scripts/train_wm2.py on the WM2 pool's training seeds (configs/wm2.toml).
+
+[model]
+hidden = 16              # health state per entity
+head_hidden = 16
+window_h = 240           # filtering hours before a cutoff
+rollout_h = 144          # open-loop hours after it (the ranking horizon, = sort delay)
+lookback_h = 168         # lots etched this long before the cutoff are targets too
+batch = 8
+steps = 1500
+lr = 0.003
+grad_clip = 1.0
+w_fail = 1.0
+w_depth = 1.0
+w_defect = 0.5
+intervention_frac = 0.5  # half the windows contain a logged intervention
+val_every = 100
+val_windows = 4
+members = 5              # ensemble
+seed = 0
+
+[train]
+tiers = [1, 2]           # tier 2 = training seeds rerun with 12 h holds/reroutes
+refs_episodes = 40       # training episodes used to fix references and scaling
+workers = 5              # one process per ensemble member
+
+[gate]
+# WM2 ships only if, on the 40 test episodes, it beats every baseline (the gate rule):
+# the paired bootstrap 95% CI of (WM2 - baseline) lies wholly below zero for mean
+# decision regret and for lot-yield MAE.
+intervention_baselines = ["null", "flow", "wm0_refit", "wm1_refit"]
+lot_baselines = ["prior", "chamber_recent", "logistic"]
+n_boot = 2000
+seed = 0
+
+[online]
+# In-run WM2: fitted only on data released in the run, warm-started each
+# refit (src/wm2/wm2_online.py). Starting constants, set before any in-run
+# result was seen; not tuned on results.
+first_refit_h = 48.0     # earliest refit, hours into the run
+refit_every_h = 24.0     # WM2 refits daily; WM1 keeps world_refresh_h = 12
+steps_per_refit = 50     # warm-started steps per member per refit
+cold_steps = 200         # a member's first fit
+data_only_steps = 1500   # first fit of a data_only restart (all earlier logs)
+members = 3
+min_filter_h = 24        # training windows: fewest filtering hours before a cutoff
+min_rollout_h = 24       # and fewest rollout hours after it
+min_ref_values = 20      # values a reference or scaler entry needs before it is fixed
+seed = 0

@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Run Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* One meaning per colour: red = true fault, green = found or accepted, magenta = wrong
+   inspection, amber = runtime problem only. Machine-down bands are grey, told apart by
+   their pattern; thresholds and arm curves are ink, told apart by dash. */
+:root {
+  color-scheme: light;
+  --bg: #f4f5f7; --panel: #ffffff; --panel-2: #eef0f4; --ink: #121826; --ink-2: #3a4352;
+  --muted: #677183; --border: #d4d9e1; --grid: #e5e8ee;
+  --fault: #cf2a2a; --fault-bg: rgba(207, 42, 42, 0.16);
+  --good: #19803a; --good-bg: rgba(25, 128, 58, 0.15);
+  --strong: #1f4fd1; --strong-bg: rgba(31, 79, 209, 0.14);
+  --weak: #2b8cc4; --weak-bg: rgba(43, 140, 196, 0.13);
+  --info: #7340d0; --info-bg: rgba(115, 64, 208, 0.13);
+  --warn: #a95f00; --warn-bg: rgba(169, 95, 0, 0.16);
+  --wrong: #c0267e; --wrong-bg: rgba(192, 38, 126, 0.14);
+  --plain: #4b5563; --plain-bg: rgba(75, 85, 99, 0.12);
+  --muted-tone: #9aa3b1; --muted-bg: rgba(154, 163, 177, 0.16);
+  --neutral: #6b7383; --neutral-bg: rgba(107, 115, 131, 0.20); --neutral-dark: rgba(52, 60, 74, 0.62);
+  --tip-shadow: rgba(0, 0, 0, 0.18);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0c1018; --panel: #141a26; --panel-2: #1c2433; --ink: #eef1f6; --ink-2: #c9d0dc;
+    --muted: #9099aa; --border: #2b3547; --grid: #212a3a;
+    --fault: #f47171; --fault-bg: rgba(244, 113, 113, 0.24);
+    --good: #4cd17d; --good-bg: rgba(76, 209, 125, 0.20);
+    --strong: #78a2ff; --strong-bg: rgba(120, 162, 255, 0.22);
+    --weak: #6cc6f2; --weak-bg: rgba(108, 198, 242, 0.18);
+    --info: #b59bfa; --info-bg: rgba(181, 155, 250, 0.20);
+    --warn: #f2b33a; --warn-bg: rgba(242, 179, 58, 0.20);
+    --wrong: #f27bbd; --wrong-bg: rgba(242, 123, 189, 0.20);
+    --plain: #cbd3df; --plain-bg: rgba(203, 211, 223, 0.14);
+    --muted-tone: #6b7486; --muted-bg: rgba(107, 116, 134, 0.22);
+    --neutral: #a3acbb; --neutral-bg: rgba(163, 172, 187, 0.22); --neutral-dark: rgba(214, 220, 230, 0.48);
+    --tip-shadow: rgba(0, 0, 0, 0.5);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c1018; --panel: #141a26; --panel-2: #1c2433; --ink: #eef1f6; --ink-2: #c9d0dc;
+  --muted: #9099aa; --border: #2b3547; --grid: #212a3a;
+  --fault: #f47171; --fault-bg: rgba(244, 113, 113, 0.24);
+  --good: #4cd17d; --good-bg: rgba(76, 209, 125, 0.20);
+  --strong: #78a2ff; --strong-bg: rgba(120, 162, 255, 0.22);
+  --weak: #6cc6f2; --weak-bg: rgba(108, 198, 242, 0.18);
+  --info: #b59bfa; --info-bg: rgba(181, 155, 250, 0.20);
+  --warn: #f2b33a; --warn-bg: rgba(242, 179, 58, 0.20);
+  --wrong: #f27bbd; --wrong-bg: rgba(242, 123, 189, 0.20);
+  --plain: #cbd3df; --plain-bg: rgba(203, 211, 223, 0.14);
+  --muted-tone: #6b7486; --muted-bg: rgba(107, 116, 134, 0.22);
+  --neutral: #a3acbb; --neutral-bg: rgba(163, 172, 187, 0.22); --neutral-dark: rgba(214, 220, 230, 0.48);
+  --tip-shadow: rgba(0, 0, 0, 0.5);
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; max-width: 100%; }
+body { background: var(--bg); color: var(--ink); font: 13px/1.42 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.app-shell { max-width: 1480px; margin: 0 auto; padding-block: 10px 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.topbar, .legend-bar, .toolbar, .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.topbar { display: flex; flex-direction: column; gap: 6px; }
+.top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.legend-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.row-wrap, .legend-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+select, input[type="search"], button { font: inherit; color: var(--ink); background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; max-width: 100%; }
+select { min-width: 0; }
+button { cursor: pointer; white-space: nowrap; }
+button:hover { border-color: var(--ink-2); }
+button.active { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+button.filter-pill { font-size: 11.5px; padding: 2px 7px; border-radius: 999px; color: var(--ink-2); }
+button.filter-pill.off { opacity: 0.45; text-decoration: line-through; }
+.meta-chip { font-size: 11.5px; padding: 2px 7px; border-radius: 999px; background: var(--panel-2); color: var(--ink-2); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.meta-chip[title] { cursor: help; }
+.legend-title { font-weight: 600; color: var(--muted); font-size: 11.5px; letter-spacing: 0.02em; }
+.legend-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2); font-size: 11.5px; }
+.legend-pill.off { opacity: 0.4; }
+.legend-item { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; font-size: 11.5px; color: var(--ink-2); }
+.legend-item[title] { cursor: help; }
+.status-line { font-size: 12.5px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); }
+.status-line.error { border-color: var(--warn); color: var(--ink); background: var(--warn-bg); }
+.run-note { font-size: 12px; color: var(--muted); }
+.toolbar { display: flex; flex-direction: column; gap: 7px; }
+.zoom-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.range-pair { display: flex; align-items: center; gap: 4px; flex: 1 1 180px; min-width: 0; }
+.range-pair input[type="range"] { width: 100%; min-width: 60px; }
+.timeline-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 10px; align-items: start; min-width: 0; }
+@media (max-width: 1060px) { .timeline-grid { grid-template-columns: minmax(0, 1fr); } }
+.canvas-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.card-title { font-weight: 650; font-size: 13.5px; }
+.card-sub { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.scroll-x { width: 100%; max-width: 100%; overflow-x: auto; min-width: 0; }
+svg.viz-svg { display: block; width: 100%; min-width: 620px; user-select: none; }
+@media (max-width: 680px) { svg.viz-svg { min-width: 760px; } }
+input[type="range"] { accent-color: var(--ink-2); }
+.inspector { position: sticky; top: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+/* Narrow screens: the details open as a sheet at the bottom when something is picked. */
+@media (max-width: 1060px) {
+  .inspector.idle { display: none; }
+  .inspector:not(.idle) { position: fixed; top: auto; z-index: 40; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-height: 48vh; overflow-y: auto; box-shadow: 0 -4px 18px var(--tip-shadow); }
+}
+.insp-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.insp-title { font-size: 14px; font-weight: 650; }
+.kv-grid { display: grid; grid-template-columns: minmax(80px, auto) minmax(0, 1fr); gap: 3px 8px; font-size: 12px; }
+.kv-k { color: var(--muted); overflow-wrap: anywhere; }
+.kv-v { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+details > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+pre.code-box { margin: 4px 0 0; padding: 7px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--border); font: 11.5px/1.38 ui-monospace, Menlo, Consolas, monospace; max-width: 100%; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.data-table th, .data-table td { padding: 5px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+.data-table th { color: var(--muted); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.data-table tr.clickable:hover { background: var(--panel-2); cursor: pointer; }
+.data-table tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--ink); }
+.tone-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+.tone-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+.badge-changed { display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 10.5px; font-weight: 600; border: 1px solid var(--ink-2); color: var(--ink); }
+.crumb-btn { font-size: 11.5px; padding: 2px 6px; border-radius: 4px; }
+.hover-tip { position: fixed; z-index: 50; pointer-events: none; max-width: 300px; background: var(--panel); color: var(--ink); border: 1px solid var(--border); box-shadow: 0 6px 18px var(--tip-shadow); border-radius: 6px; padding: 6px 8px; font-size: 12px; overflow-wrap: anywhere; }
+.foot { font-size: 11px; color: var(--muted); text-align: right; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="top-row">
+      <div class="row-wrap">
+        <label for="run-select" class="legend-title">Run</label>
+        <select id="run-select" aria-label="Pick a run"></select>
+        <div id="arm-tabs" class="row-wrap" role="tablist" aria-label="Arm"></div>
+      </div>
+      <div class="row-wrap">
+        <div id="main-tabs" class="row-wrap" role="tablist" aria-label="View"></div>
+        <button id="theme-toggle" type="button">Theme</button>
+      </div>
+    </div>
+    <div id="subtitle-chips" class="row-wrap"></div>
+    <div id="run-note" class="run-note" hidden></div>
+    <div id="run-status" class="status-line" role="status" hidden></div>
+  </header>
+  <section id="legend-bar" class="legend-bar" aria-label="Legend"></section>
+  <main id="view-timeline">
+    <div class="toolbar">
+      <div class="zoom-row">
+        <div id="quick-zooms" class="row-wrap"></div>
+        <div class="range-pair">
+          <span class="legend-title">Start</span><input id="zoom-min" type="range" min="0" max="1000" value="0" aria-label="Window start">
+          <span class="legend-title">End</span><input id="zoom-max" type="range" min="0" max="1000" value="1000" aria-label="Window end">
+        </div>
+        <span id="zoom-readout" class="meta-chip"></span>
+        <span id="in-view-summary" class="meta-chip"></span>
+      </div>
+      <div class="row-wrap">
+        <button id="toggle-routine" type="button">Routine: off</button>
+        <input id="timeline-search" type="search" placeholder="Filter marks or machines" aria-label="Filter marks">
+        <div id="lane-filters" class="row-wrap"></div>
+        <div id="actor-filters" class="row-wrap"></div>
+      </div>
+    </div>
+    <div class="timeline-grid" style="margin-top:10px;">
+      <div class="canvas-stack">
+        <div class="card"><div class="scroll-x"><svg id="timeline-svg" class="viz-svg" viewBox="0 0 920 420" role="img" aria-label="Timeline of the run"></svg></div></div>
+        <div id="series-card" class="card"><div class="scroll-x"><svg id="series-svg" class="viz-svg" viewBox="0 0 920 200" role="img" aria-label="Curves over the run"></svg></div></div>
+        <div id="strips-card" class="card">
+          <div class="card-title">Data arrivals</div>
+          <div class="card-sub">Rows that became known each hour, by source; stronger = more.</div>
+          <div class="scroll-x"><svg id="strips-svg" class="viz-svg" viewBox="0 0 920 120" role="img" aria-label="Rows known per hour by source"></svg></div>
+        </div>
+        <div id="timeline-tables" class="canvas-stack"></div>
+        <details id="event-log-details" class="card">
+          <summary>Events in view (<span id="event-log-count">0</span>)</summary>
+          <div class="scroll-x" style="margin-top:8px;">
+            <table class="data-table" id="event-log-table">
+              <thead><tr><th>Time</th><th>Lane</th><th>Machine</th><th>By</th><th>Event</th><th>Summary</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+      <aside id="inspector-card" class="card inspector" aria-live="polite"></aside>
+    </div>
+  </main>
+  <section id="view-tables" hidden>
+    <div class="toolbar" style="margin-bottom:10px;">
+      <div class="row-wrap"><input id="ledger-search" type="search" placeholder="Search rows" aria-label="Search rows"><div id="ledger-tone-filters" class="row-wrap"></div></div>
+    </div>
+    <div id="ledger-inspector" class="card" style="margin-bottom:10px;" hidden></div>
+    <div id="tables-container" class="canvas-stack"></div>
+  </section>
+  <section id="view-inputs" hidden>
+    <div class="toolbar" style="margin-bottom:10px;">
+      <div class="row-wrap">
+        <button id="toggle-changed-inputs" type="button">Changed only: off</button>
+        <input id="inputs-search" type="search" placeholder="Search a setting" aria-label="Search settings">
+        <span id="inputs-count" class="meta-chip"></span>
+      </div>
+    </div>
+    <div id="inputs-container" class="canvas-stack"></div>
+  </section>
+  <footer id="build-foot" class="foot"></footer>
+</div>
+<div id="hover-tip" class="hover-tip" hidden></div>
+<!--__VIZ_INLINE_PAYLOAD__-->
+<script>
+(() => {
+  "use strict";
+  const SCHEMA = "viz_bundle/1";
+  const TONES = ["fault", "good", "strong", "weak", "info", "warn", "wrong", "plain", "muted"];
+  const TONE_WORDS = { fault: "Fault", good: "Found", strong: "Strong", weak: "Open", info: "Fit / monitor", warn: "Runtime problem", wrong: "Wrong inspection", plain: "Step", muted: "Routine" };
+  const SHAPES = [["pill", "Claim"], ["chip", "Check or step"], ["chevron", "Lead, request or action"], ["diamond", "Verdict or fit"], ["triangle", "Alert or trip"], ["tick", "Routine"]];
+  const DASH = { solid: "", dashed: "7,4", dotted: "1.6,3.2" };
+  const fg = (t) => (t === "muted" ? "var(--muted-tone)" : TONES.includes(t) || t === "neutral" ? `var(--${t})` : "var(--plain)");
+  const bg = (t) => (TONES.includes(t) || t === "neutral" ? `var(--${t}-bg)` : "var(--plain-bg)");
+  const toneLabel = (t) => (state.bundle?.meta?.tone_labels || {})[t] || TONE_WORDS[t] || t;
+
+  const state = {
+    manifest: null, runs: [], bundles: {}, bundle: null, runId: null, arm: null, tab: "timeline", loadToken: 0, loadingId: null,
+    t0: 0, t1: 24, showRoutine: false, search: "",
+    hiddenTones: new Set(), hiddenLanes: new Set(), hiddenActors: new Set(), collapsedGroups: new Set(),
+    hoveredId: null, pinnedId: null, inspectRow: null, highlightTrackId: null,
+    ledgerSearch: "", ledgerTone: "all", ledgerSort: {}, selectedRow: null,
+    changedInputsOnly: false, inputsSearch: "",
+    markById: new Map(), childrenById: new Map(), spanById: new Map()
+  };
+
+  const el = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const show = (v) => (v === null || v === undefined ? "–" : typeof v === "object" ? JSON.stringify(v) : String(v));
+  const armName = (a) => (state.bundle?.meta?.arm_labels || {})[a] || a;
+  const armSlug = (a) => String(a).replace(/_/g, "-");
+
+  function fmtDayHour(tH) {
+    if (!Number.isFinite(tH)) return "–";
+    const day = Math.floor(tH / 24) + 1, rem = ((tH % 24) + 24) % 24;
+    const hh = String(Math.floor(rem)).padStart(2, "0"), mm = String(Math.floor((rem - Math.floor(rem)) * 60)).padStart(2, "0");
+    return `Day ${day}, ${hh}:${mm} (${tH.toFixed(1)} h)`;
+  }
+
+  function shapeSvg(shape, cx, cy, size, fill, stroke) {
+    const r = size || 5.2;
+    if (shape === "pill") {
+      const w = r * 2.5, h = r * 1.45;
+      return `<rect x="${(cx - w / 2).toFixed(1)}" y="${(cy - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${(h / 2).toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>`;
+    }
+    if (shape === "chevron") {
+      const d = r * 1.15;
+      return `<path d="M${(cx - d).toFixed(1)},${(cy - d).toFixed(1)} L${(cx + d * 0.35).toFixed(1)},${(cy - d).toFixed(1)} L${(cx + d * 1.15).toFixed(1)},${cy.toFixed(1)} L${(cx + d * 0.35).toFixed(1)},${(cy + d).toFixed(1)} L${(cx - d).toFixed(1)},${(cy + d).toFixed(1)} L${(cx - d * 0.3).toFixed(1)},${cy.toFixed(1)} Z" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>`;
+    }
+    if (shape === "diamond") {
+      const d = r * 1.28;
+      return `<polygon points="${cx.toFixed(1)},${(cy - d).toFixed(1)} ${(cx + d).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + d).toFixed(1)} ${(cx - d).toFixed(1)},${cy.toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>`;
+    }
+    if (shape === "triangle") {
+      const d = r * 1.28;
+      return `<polygon points="${cx.toFixed(1)},${(cy - d).toFixed(1)} ${(cx + d).toFixed(1)},${(cy + d * 0.9).toFixed(1)} ${(cx - d).toFixed(1)},${(cy + d * 0.9).toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>`;
+    }
+    if (shape === "tick") return `<line x1="${cx.toFixed(1)}" y1="${(cy - r).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy + r).toFixed(1)}" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/>`;
+    const w = r * 1.85, h = r * 1.5;
+    return `<rect x="${(cx - w / 2).toFixed(1)}" y="${(cy - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="2.2" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>`;
+  }
+
+  // A band drawn by its style: the style, not the colour, tells the machine-down kinds apart.
+  function bandSvg(style, tone, x, y, w, h, attrs) {
+    const a = attrs || "", c = fg(tone), b = bg(tone), geo = `x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(w, 1).toFixed(1)}" height="${h.toFixed(1)}" rx="2"`;
+    if (style === "hatched") return `<rect ${a} ${geo} fill="url(#hatch)" stroke="var(--neutral)" stroke-width="0.8"/>`;
+    if (style === "outline") return `<rect ${a} ${geo} fill="transparent" stroke="${c}" stroke-width="1.5"/>`;
+    if (style === "dotted") return `<rect ${a} ${geo} fill="transparent" stroke="${c}" stroke-width="1.5" stroke-dasharray="1.5,2.5"/>`;
+    if (style === "band") return `<rect ${a} ${geo} fill="${b}" stroke="none"/>`;
+    if (style === "dark") return `<rect ${a} ${geo} fill="var(--neutral-dark)" stroke="none"/>`;
+    return `<rect ${a} ${geo} fill="${b}" stroke="${c}" stroke-width="1.2"/>`;
+  }
+  const HATCH_DEFS = `<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--neutral-bg)"/><line x1="0" y1="0" x2="0" y2="5" stroke="var(--neutral)" stroke-width="1.6"/></pattern></defs>`;
+
+  function indexArmChain(bundle, arm) {
+    state.markById = new Map(); state.childrenById = new Map(); state.spanById = new Map();
+    for (const sp of bundle.spans || []) if (sp.arm === arm || sp.arm === "*") state.spanById.set(sp.id, sp);
+    for (const m of bundle.marks || []) if (m.arm === arm || m.arm === "*") state.markById.set(m.id, m);
+    for (const m of state.markById.values()) {
+      if (m.parent_id && state.markById.has(m.parent_id)) {
+        const arr = state.childrenById.get(m.parent_id) || [];
+        arr.push(m.id); state.childrenById.set(m.parent_id, arr);
+      }
+    }
+  }
+
+  function walkChain(seedId) {
+    const ancestors = [], descendants = [], members = new Set();
+    if (!seedId || !state.markById.has(seedId)) return { ancestors, descendants, members };
+    members.add(seedId);
+    let cur = state.markById.get(seedId);
+    const seenUp = new Set([seedId]);
+    while (cur && cur.parent_id && state.markById.has(cur.parent_id) && !seenUp.has(cur.parent_id)) {
+      seenUp.add(cur.parent_id); members.add(cur.parent_id);
+      cur = state.markById.get(cur.parent_id); ancestors.unshift(cur);
+    }
+    const queue = [...(state.childrenById.get(seedId) || [])], seenDown = new Set([seedId]);
+    while (queue.length > 0) {
+      const cid = queue.shift();
+      if (seenDown.has(cid) || !state.markById.has(cid)) continue;
+      seenDown.add(cid); members.add(cid); descendants.push(state.markById.get(cid));
+      for (const nxt of state.childrenById.get(cid) || []) queue.push(nxt);
+    }
+    return { ancestors, descendants, members };
+  }
+
+  function visibleMarks() {
+    if (!state.bundle) return [];
+    const q = state.search.trim().toLowerCase(), out = [];
+    for (const m of state.markById.values()) {
+      if (m.t_h < state.t0 - 1e-6 || m.t_h > state.t1 + 1e-6) continue;
+      if (!state.showRoutine && m.routine) continue;
+      if (state.hiddenTones.has(m.tone) || state.hiddenLanes.has(m.lane) || state.hiddenActors.has(m.actor)) continue;
+      if (q && !`${m.label} ${m.summary} ${m.actor} ${m.category} ${m.track_id || ""}`.toLowerCase().includes(q)) continue;
+      out.push(m);
+    }
+    return out;
+  }
+
+  function visibleSpans() {
+    if (!state.bundle) return [];
+    const q = state.search.trim().toLowerCase(), out = [];
+    for (const sp of state.spanById.values()) {
+      if (sp.end_h < state.t0 || sp.start_h > state.t1) continue;
+      if (q && !`${sp.label} ${sp.summary} ${sp.track_id || ""}`.toLowerCase().includes(q)) continue;
+      out.push(sp);
+    }
+    return out.sort((a, b) => (a.tone === "fault") - (b.tone === "fault"));
+  }
+
+  function renderLegend(marks) {
+    const b = state.bundle;
+    if (!b) { el("legend-bar").innerHTML = ""; return; }
+    const counts = {};
+    for (const m of marks) counts[m.tone] = (counts[m.tone] || 0) + 1;
+    const present = new Set((b.marks || []).filter((m) => m.arm === state.arm || m.arm === "*").map((m) => m.tone));
+    const toneHtml = TONES.filter((t) => present.has(t)).map((t) => `<button type="button" class="legend-pill ${state.hiddenTones.has(t) ? "off" : ""}" data-tone-toggle="${esc(t)}" title="Show or hide: ${esc(toneLabel(t))}"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">${shapeSvg("chip", 7, 7, 4.2, bg(t), fg(t))}</svg><span>${esc(toneLabel(t))}</span><strong>${counts[t] || 0}</strong></button>`).join("");
+    const shapeHtml = SHAPES.map(([shape, label]) => `<span class="legend-item"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true">${shapeSvg(shape, 8, 7, 4.3, "var(--panel)", "var(--ink-2)")}</svg>${esc(label)}</span>`).join("");
+    const items = (b.legend || []).filter((it) => it.kind !== "series").map((it) => {
+      const sw = it.kind === "rule"
+        ? `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><line x1="7" y1="1" x2="7" y2="13" stroke="var(--ink-2)" stroke-width="1.4" stroke-dasharray="3,2"/></svg>`
+        : `<svg width="24" height="14" viewBox="0 0 24 14" aria-hidden="true">${HATCH_DEFS.replace('id="hatch"', 'id="hatch-lg"')}${bandSvg(it.style, it.tone, 1, 2, 22, 10).replace("url(#hatch)", "url(#hatch-lg)")}</svg>`;
+      return `<span class="legend-item" title="${esc(it.detail || it.label)}">${sw}${esc(it.label)}</span>`;
+    }).join("");
+    el("legend-bar").innerHTML = `<div class="legend-group"><span class="legend-title">Colour</span>${toneHtml}</div><div class="legend-group"><span class="legend-title">Shape</span>${shapeHtml}</div>${items ? `<div class="legend-group"><span class="legend-title">Bands and lines</span>${items}</div>` : ""}`;
+    el("legend-bar").querySelectorAll("[data-tone-toggle]").forEach((btn) => btn.addEventListener("click", () => {
+      const t = btn.getAttribute("data-tone-toggle");
+      if (state.hiddenTones.has(t)) state.hiddenTones.delete(t); else state.hiddenTones.add(t);
+      renderActiveView();
+    }));
+  }
+
+  function renderHeader() {
+    const b = state.bundle;
+    if (!b) { el("arm-tabs").innerHTML = ""; el("subtitle-chips").innerHTML = ""; el("main-tabs").innerHTML = ""; el("run-note").hidden = true; return; }
+    el("arm-tabs").innerHTML = b.meta.arms.map((a) => `<button type="button" role="tab" aria-selected="${a === state.arm}" class="${a === state.arm ? "active" : ""}" data-arm="${esc(a)}">${esc(armName(a))}</button>`).join("");
+    el("arm-tabs").querySelectorAll("[data-arm]").forEach((btn) => btn.addEventListener("click", () => go(state.runId, btn.getAttribute("data-arm"))));
+    el("subtitle-chips").innerHTML = (b.meta.subtitle_chips || []).map((c) => `<span class="meta-chip"${c.title ? ` title="${esc(c.title)}"` : ""}>${esc(c.text)}</span>`).join("");
+    const note = b.meta.status !== "scored" ? b.meta.status_note : "";
+    el("run-note").textContent = note || ""; el("run-note").hidden = !note;
+    const seenTabs = new Set(["timeline", "ledger", "inputs"]), extraTabs = [];
+    for (const tbl of b.tables || []) { const t = tbl.tab || "ledger"; if (!seenTabs.has(t)) { seenTabs.add(t); extraTabs.push(t); } }
+    const tabs = [["timeline", "Timeline"], ["ledger", "Ledger"], ["inputs", "Inputs"], ...extraTabs.map((t) => [t, t.charAt(0).toUpperCase() + t.slice(1)])];
+    el("main-tabs").innerHTML = tabs.map(([id, label]) => `<button type="button" role="tab" id="tab-${esc(id)}" aria-selected="${state.tab === id}" class="${state.tab === id ? "active" : ""}" data-main-tab="${esc(id)}">${esc(label)}</button>`).join("");
+    el("main-tabs").querySelectorAll("[data-main-tab]").forEach((btn) => btn.addEventListener("click", () => { state.tab = btn.getAttribute("data-main-tab"); renderActiveView(); }));
+  }
+
+  function buildFilterPills() {
+    const b = state.bundle;
+    if (!b) { el("quick-zooms").innerHTML = el("lane-filters").innerHTML = el("actor-filters").innerHTML = ""; return; }
+    const zBtns = [`<button type="button" data-zoom-range="${b.meta.t_start_h},${b.meta.horizon_h}">Full run</button>`], seen = new Set();
+    for (const fs of (b.spans || []).filter((s) => s.tone === "fault" && s.arm === state.arm && s.style === "solid")) {
+      const n = (/^Fault (\d+)/.exec(fs.summary || "") || [])[1];
+      if (!n || seen.has(n)) continue;
+      seen.add(n);
+      const pad = Math.max(12, (fs.end_h - fs.start_h) * 0.18);
+      zBtns.push(`<button type="button" title="${esc(fs.summary)}" data-zoom-range="${Math.max(b.meta.t_start_h, fs.start_h - pad).toFixed(2)},${Math.min(b.meta.horizon_h, fs.end_h + pad).toFixed(2)}">Fault ${esc(n)}</button>`);
+    }
+    el("quick-zooms").innerHTML = zBtns.join("");
+    el("quick-zooms").querySelectorAll("[data-zoom-range]").forEach((btn) => btn.addEventListener("click", () => {
+      const [a, z] = btn.getAttribute("data-zoom-range").split(",").map(Number); setZoom(a, z);
+    }));
+    el("lane-filters").innerHTML = (b.lanes || []).map((ln) => `<button type="button" class="filter-pill ${state.hiddenLanes.has(ln.id) ? "off" : ""}" data-lane-pill="${esc(ln.id)}">${esc(ln.label)}</button>`).join("");
+    el("lane-filters").querySelectorAll("[data-lane-pill]").forEach((btn) => btn.addEventListener("click", () => {
+      const lid = btn.getAttribute("data-lane-pill");
+      if (state.hiddenLanes.has(lid)) state.hiddenLanes.delete(lid); else state.hiddenLanes.add(lid);
+      buildFilterPills(); renderActiveView();
+    }));
+    const actors = Array.from(new Set(Array.from(state.markById.values()).filter((m) => !m.routine).map((m) => m.actor))).sort();
+    el("actor-filters").innerHTML = actors.slice(0, 10).map((ac) => `<button type="button" class="filter-pill ${state.hiddenActors.has(ac) ? "off" : ""}" data-actor-pill="${esc(ac)}">${esc(ac)}</button>`).join("");
+    el("actor-filters").querySelectorAll("[data-actor-pill]").forEach((btn) => btn.addEventListener("click", () => {
+      const ac = btn.getAttribute("data-actor-pill");
+      if (state.hiddenActors.has(ac)) state.hiddenActors.delete(ac); else state.hiddenActors.add(ac);
+      buildFilterPills(); renderActiveView();
+    }));
+  }
+
+  function setZoom(t0, t1) {
+    const b = state.bundle;
+    if (!b) return;
+    const minT = b.meta.t_start_h, maxT = b.meta.horizon_h, span = Math.max(maxT - minT, 1e-3);
+    state.t0 = Math.max(minT, Math.min(t0, maxT - 0.5)); state.t1 = Math.min(maxT, Math.max(t1, state.t0 + 0.5));
+    el("zoom-min").value = String(Math.round(((state.t0 - minT) / span) * 1000));
+    el("zoom-max").value = String(Math.round(((state.t1 - minT) / span) * 1000));
+    renderActiveView();
+  }
+
+  function renderMiniSparkline(ms) {
+    if (!ms || !Array.isArray(ms.points) || !ms.points.length) return "";
+    const w = 290, h = 92, padL = 36, padR = 10, padT = 14, padB = 18;
+    const xs = ms.points.map((p) => p[0]), ys = ms.points.map((p) => p[1]);
+    if (Number.isFinite(ms.threshold)) ys.push(ms.threshold);
+    const xMin = Math.min(...xs), xMax = Math.max(...xs, xMin + 1e-3);
+    const useLog = Math.max(...ys) > 50 && Math.min(...ys.filter((v) => v > 0)) > 0;
+    const trY = (v) => (useLog ? Math.log10(Math.max(v, 1e-6)) : v);
+    const tyVals = ys.map(trY), yMin = Math.min(0, ...tyVals), yMax = Math.max(...tyVals, yMin + 1e-3);
+    const sx = (x) => padL + ((x - xMin) / (xMax - xMin)) * (w - padL - padR);
+    const sy = (v) => padT + (1 - (trY(v) - yMin) / (yMax - yMin)) * (h - padT - padB);
+    const poly = ms.points.map((p) => `${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(" ");
+    let thrSvg = "";
+    if (Number.isFinite(ms.threshold)) {
+      const ty = sy(ms.threshold).toFixed(1);
+      thrSvg = `<line x1="${padL}" y1="${ty}" x2="${w - padR}" y2="${ty}" stroke="var(--ink-2)" stroke-dasharray="4,3" stroke-width="1.2"/><text x="${w - padR - 2}" y="${Math.max(10, ty - 3)}" text-anchor="end" font-size="9.5" fill="var(--ink-2)">${esc(ms.threshold_label || "bar")}</text>`;
+    }
+    const dots = ms.points.map((p) => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="2.6" fill="var(--strong)"/>`).join("");
+    return `<div style="margin-top:4px;"><div style="font-size:11.5px;font-weight:600;color:var(--ink-2);">${esc(ms.label)}${useLog ? " (log scale)" : ""}</div><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="max-width:100%;background:var(--panel-2);border-radius:6px;margin-top:3px;" role="img" aria-label="${esc(ms.label)}"><line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="var(--border)"/>${thrSvg}<polyline fill="none" stroke="var(--strong)" stroke-width="1.8" points="${poly}"/>${dots}<text x="${padL}" y="${h - 4}" font-size="9.5" fill="var(--muted)">${xMin.toFixed(0)} h</text><text x="${w - padR}" y="${h - 4}" text-anchor="end" font-size="9.5" fill="var(--muted)">${xMax.toFixed(0)} h</text></svg></div>`;
+  }
+
+  // A claim's data: the sampled rows of its column on its machine, with the "since" line.
+  function renderSampleChart(ref) {
+    if (!ref || !state.bundle) return "";
+    const pts = [];
+    for (const list of Object.values((state.bundle.samples || {})[ref.track_id] || {})) {
+      for (const row of list) { const v = row[1] ? row[1][ref.key] : undefined; if (Number.isFinite(row[0]) && typeof v === "number" && Number.isFinite(v)) pts.push([row[0], v]); }
+    }
+    if (pts.length < 2) return "";
+    pts.sort((a, b) => a[0] - b[0]);
+    const w = 290, h = 110, padL = 40, padR = 10, padT = 12, padB = 18;
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const xMin = Math.min(...xs, Number.isFinite(ref.marker_t_h) ? ref.marker_t_h : Infinity), xMax = Math.max(...xs, xMin + 1e-3);
+    const yMin = Math.min(...ys), yMax = Math.max(...ys, yMin + 1e-9);
+    const sx = (x) => padL + ((x - xMin) / (xMax - xMin)) * (w - padL - padR);
+    const sy = (v) => padT + (1 - (v - yMin) / (yMax - yMin)) * (h - padT - padB);
+    const dots = pts.map((p) => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="2" fill="var(--plain)"/>`).join("");
+    let mk = "";
+    if (Number.isFinite(ref.marker_t_h)) {
+      const x = sx(ref.marker_t_h).toFixed(1);
+      mk = `<line x1="${x}" y1="${padT}" x2="${x}" y2="${h - padB}" stroke="var(--ink)" stroke-dasharray="3,2" stroke-width="1.2"/><text x="${(Number(x) + 3).toFixed(1)}" y="${padT + 8}" font-size="9.5" fill="var(--ink)">${esc(ref.marker_label || "")}</text>`;
+    }
+    const num = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toPrecision(3));
+    return `<div style="margin-top:6px;"><div style="font-size:11.5px;font-weight:600;color:var(--ink-2);">${esc(ref.title || ref.key)}</div><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="max-width:100%;background:var(--panel-2);border-radius:6px;margin-top:3px;" role="img" aria-label="${esc(ref.title || ref.key)}"><line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="var(--border)"/>${mk}${dots}<text x="${padL - 3}" y="${padT + 4}" text-anchor="end" font-size="9.5" fill="var(--muted)">${num(yMax)}</text><text x="${padL - 3}" y="${h - padB}" text-anchor="end" font-size="9.5" fill="var(--muted)">${num(yMin)}</text><text x="${padL}" y="${h - 4}" font-size="9.5" fill="var(--muted)">${xMin.toFixed(0)} h</text><text x="${w - padR}" y="${h - 4}" text-anchor="end" font-size="9.5" fill="var(--muted)">${xMax.toFixed(0)} h</text></svg></div>`;
+  }
+
+  function kvHtml(fields, limit) {
+    const entries = Object.entries(fields || {});
+    if (!entries.length) return "";
+    const cell = ([k, v]) => `<div class="kv-k">${esc(k)}</div><div class="kv-v">${esc(show(v))}</div>`;
+    const head = entries.slice(0, limit).map(cell).join(""), rest = entries.slice(limit);
+    return `<div class="kv-grid" style="border-top:1px solid var(--grid);padding-top:6px;">${head}</div>${rest.length ? `<details><summary>+${rest.length} more field${rest.length === 1 ? "" : "s"}</summary><div class="kv-grid">${rest.map(cell).join("")}</div></details>` : ""}`;
+  }
+
+  function rowBodyHtml(r) {
+    return `${renderMiniSparkline(r.mini_series)}${renderSampleChart(r.chart_ref)}${kvHtml(r.fields, 40)}${r.code ? `<pre class="code-box">${esc(r.code)}</pre>` : ""}`;
+  }
+
+  function renderInspector(chainInfo) {
+    const box = el("inspector-card"), activeId = state.pinnedId || state.hoveredId;
+    box.classList.toggle("idle", !(state.pinnedId || state.inspectRow));
+    if (!state.bundle) { box.innerHTML = ""; return; }
+    const bindUnpin = () => { if (el("unpin-btn")) el("unpin-btn").addEventListener("click", () => { state.pinnedId = null; state.inspectRow = null; renderActiveView(); }); };
+    if (!activeId && state.inspectRow) {
+      const r = state.inspectRow;
+      box.innerHTML = `<div class="insp-head"><span class="insp-title">${esc(r.summary || r.id)}</span><button id="unpin-btn" type="button" class="crumb-btn">Close ×</button></div>${rowBodyHtml(r)}`;
+      bindUnpin(); return;
+    }
+    if (!activeId) {
+      box.innerHTML = `<div class="insp-head"><span class="insp-title">Details</span><span class="meta-chip">Hover or click</span></div><div style="color:var(--muted);font-size:12px;">Pick a mark, band or table row for its links, numbers and code.</div>`;
+      return;
+    }
+    if (state.spanById.has(activeId) && !state.markById.has(activeId)) {
+      const sp = state.spanById.get(activeId);
+      box.innerHTML = `<div class="insp-head"><span class="tone-badge" style="background:${bg(sp.tone)};color:var(--ink);">${esc(sp.label)}</span>${state.pinnedId ? `<button id="unpin-btn" type="button" class="crumb-btn">Unpin ×</button>` : ""}</div><div style="font-size:12px;color:var(--ink-2);">${esc(fmtDayHour(sp.start_h))} → ${sp.end_h.toFixed(1)} h${sp.track_id ? ` · ${esc(sp.track_id)}` : ""}</div><div style="font-size:12.5px;">${esc(sp.summary)}</div>${kvHtml(sp.fields, 18)}`;
+      bindUnpin(); return;
+    }
+    const m = state.markById.get(activeId);
+    if (!m) return;
+    const upBtns = chainInfo.ancestors.slice(-5).map((a) => `<button type="button" class="crumb-btn" data-jump-mark="${esc(a.id)}">← ${esc(a.label)}</button>`).join(" ");
+    const dnBtns = chainInfo.descendants.slice(0, 6).map((d) => `<button type="button" class="crumb-btn" data-jump-mark="${esc(d.id)}">→ ${esc(d.label)}</button>`).join(" ");
+    box.innerHTML = `<div class="insp-head"><span class="tone-badge" style="background:${bg(m.tone)};color:var(--ink);"><span class="tone-dot" style="background:${fg(m.tone)}"></span>${esc(toneLabel(m.tone))}</span>${state.pinnedId ? `<button id="unpin-btn" type="button" class="crumb-btn">Unpin ×</button>` : `<span class="meta-chip">Click to pin</span>`}</div><div class="insp-title">${esc(m.label)}</div><div style="font-size:12px;color:var(--muted);">${esc(fmtDayHour(m.t_h))}${m.track_id ? ` · ${esc(m.track_id)}` : ""} · ${esc(m.actor)}</div><div style="font-size:12.5px;">${esc(m.summary)}</div>${(upBtns || dnBtns) ? `<div style="border-top:1px solid var(--grid);padding-top:6px;"><div class="legend-title" style="margin-bottom:4px;">Linked (${chainInfo.members.size})</div><div class="row-wrap">${upBtns} ${dnBtns}</div></div>` : ""}${renderMiniSparkline(m.mini_series)}${renderSampleChart(m.chart_ref)}${kvHtml(m.fields, 18)}${m.code ? `<details open><summary>Output or code</summary><pre class="code-box">${esc(m.code)}</pre></details>` : ""}`;
+    bindUnpin();
+    box.querySelectorAll("[data-jump-mark]").forEach((btn) => btn.addEventListener("click", () => {
+      const tid = btn.getAttribute("data-jump-mark"), target = state.markById.get(tid);
+      if (target) { state.pinnedId = tid; if (target.t_h < state.t0 || target.t_h > state.t1) setZoom(target.t_h - 24, target.t_h + 24); else renderActiveView(); }
+    }));
+  }
+
+  function visibleRules() {
+    return (state.bundle?.rules || []).filter((r) => (r.arm === state.arm || r.arm === "*") && r.t_h >= state.t0 && r.t_h <= state.t1);
+  }
+
+  function ruleLines(xOf, y0, y1, labels) {
+    return visibleRules().map((r) => {
+      const x = xOf(r.t_h).toFixed(1);
+      return `<g class="viz-rule"><title>${esc(`${r.label}: ${r.summary} (${fmtDayHour(r.t_h)})`)}</title><line x1="${x}" y1="${y0}" x2="${x}" y2="${y1}" stroke="var(--ink-2)" stroke-width="1.2" stroke-dasharray="4,3"/>${labels ? `<text x="${(Number(x) + 3).toFixed(1)}" y="${y0 + 10}" font-size="10" fill="var(--ink-2)">${esc(r.label)}</text>` : ""}</g>`;
+    }).join("");
+  }
+
+  const tip = () => el("hover-tip");
+  function showTip(ev, html) {
+    const t = tip();
+    t.innerHTML = html; t.hidden = false;
+    t.style.left = `${Math.max(8, Math.min(window.innerWidth - 310, ev.clientX + 12))}px`;
+    t.style.top = `${Math.max(8, ev.clientY + 12)}px`;
+  }
+  const hideTip = () => { tip().hidden = true; };
+
+  function renderTimeline() {
+    const b = state.bundle;
+    if (!b) return;
+    const marks = visibleMarks(), spans = visibleSpans();
+    renderLegend(marks);
+    const activeId = state.pinnedId || state.hoveredId;
+    const chainInfo = walkChain(activeId && state.markById.has(activeId) ? activeId : null);
+    const hasFocus = chainInfo.members.size > 0;
+    let chainRoots = 0;
+    for (const m of marks) if (state.childrenById.has(m.id) && (!m.parent_id || !state.markById.has(m.parent_id))) chainRoots += 1;
+    el("zoom-readout").textContent = `${fmtDayHour(state.t0)} – ${state.t1.toFixed(1)} h`;
+    el("in-view-summary").textContent = `${marks.length} marks · ${spans.length} bands · ${chainRoots} chains`;
+    el("toggle-routine").textContent = `Routine: ${state.showRoutine ? "on" : "off"}`;
+    el("toggle-routine").classList.toggle("active", state.showRoutine);
+
+    const W = 920, padL = 178, padR = 18, padT = 28, plotW = W - padL - padR, dt = Math.max(state.t1 - state.t0, 1e-3);
+    const xOf = (t) => padL + ((t - state.t0) / dt) * plotW;
+    const activeLanes = (b.lanes || []).filter((ln) => !state.hiddenLanes.has(ln.id));
+    const laneH = 44, trackH = 22, laneY = new Map(), trackY = new Map(), groupHeaders = [];
+    let curY = padT;
+    for (const ln of activeLanes) { laneY.set(ln.id, curY); curY += laneH; }
+    curY += 10;
+    const groups = new Map();
+    for (const tr of b.tracks || []) { const g = groups.get(tr.group_id) || { label: tr.group_label, tracks: [] }; g.tracks.push(tr); groups.set(tr.group_id, g); }
+    for (const [gid, gObj] of groups.entries()) {
+      const collapsed = state.collapsedGroups.has(gid);
+      groupHeaders.push({ gid, label: gObj.label, count: gObj.tracks.length, y: curY, collapsed }); curY += 21;
+      if (!collapsed) for (const tr of gObj.tracks) { trackY.set(tr.id, { y: curY, track: tr }); curY += trackH; }
+    }
+    const H = Math.max(curY + 16, 180), parts = [HATCH_DEFS];
+    for (let i = 0; i <= 7; i++) {
+      const tv = state.t0 + (dt * i) / 7, xp = xOf(tv).toFixed(1), dNum = Math.floor(tv / 24) + 1;
+      parts.push(`<line x1="${xp}" y1="${padT}" x2="${xp}" y2="${H - 8}" stroke="var(--grid)" stroke-width="1"/><text x="${xp}" y="17" text-anchor="${i === 0 ? "start" : (i === 7 ? "end" : "middle")}" font-size="10.5" fill="var(--muted)">D${dNum} (${tv.toFixed(0)}h)</text>`);
+    }
+    for (const ln of activeLanes) {
+      const y0 = laneY.get(ln.id);
+      parts.push(`<rect x="0" y="${y0}" width="${W}" height="${laneH}" fill="transparent" stroke="var(--grid)" stroke-width="0.6"/><text x="8" y="${y0 + 18}" font-size="11.5" font-weight="600" fill="var(--ink)">${esc(ln.question)}</text><text x="8" y="${y0 + 33}" font-size="10.5" fill="var(--muted)">${esc(ln.label)}</text>`);
+    }
+    for (const gh of groupHeaders) parts.push(`<g class="group-toggle" data-group-id="${esc(gh.gid)}" style="cursor:pointer;"><rect x="0" y="${gh.y}" width="${W}" height="20" fill="var(--panel-2)"/><text x="8" y="${gh.y + 14}" font-size="11" font-weight="650" fill="var(--ink-2)">${gh.collapsed ? "▸" : "▾"} ${esc(gh.label)} (${gh.count})</text></g>`);
+    for (const [tid, info] of trackY.entries()) parts.push(`<rect x="0" y="${info.y}" width="${W}" height="${trackH}" fill="${state.highlightTrackId === tid ? "var(--panel-2)" : "transparent"}"/><line x1="${padL}" y1="${info.y + trackH}" x2="${W - padR}" y2="${info.y + trackH}" stroke="var(--grid)" stroke-width="0.6"/><text x="14" y="${info.y + 14.5}" font-size="10.8" fill="var(--ink-2)">${esc(info.track.label)}</text>`);
+    for (const sp of spans) {
+      const x1 = Math.max(padL, xOf(sp.start_h)), x2 = Math.min(W - padR, Math.max(x1 + 3, xOf(sp.end_h)));
+      const attrs = `class="viz-span" data-span-id="${esc(sp.id)}" style="cursor:pointer;"`;
+      const yLane = laneY.get("outcomes");
+      if (yLane !== undefined && sp.tone === "fault") parts.push(bandSvg(sp.style, sp.tone, x1, yLane + 4, x2 - x1, laneH - 8, attrs));
+      const trInfo = sp.track_id ? trackY.get(sp.track_id) : null;
+      if (trInfo) parts.push(bandSvg(sp.style, sp.tone, x1, trInfo.y + 3, x2 - x1, trackH - 6, attrs));
+    }
+    parts.push(ruleLines(xOf, padT, H - 8, true));
+
+    const posById = new Map(), laneCnt = new Map();
+    for (const m of marks) {
+      const yBase = laneY.get(m.lane);
+      if (yBase === undefined) continue;
+      const slot = (laneCnt.get(m.lane) || 0) % 3;
+      laneCnt.set(m.lane, (laneCnt.get(m.lane) || 0) + 1);
+      posById.set(m.id, { cx: Math.max(padL + 4, Math.min(W - padR - 4, xOf(m.t_h))), cy: yBase + 12 + slot * 10, mark: m });
+    }
+    if (hasFocus) {
+      for (const mid of chainInfo.members) {
+        const m = state.markById.get(mid);
+        if (!m || !m.parent_id || !chainInfo.members.has(m.parent_id)) continue;
+        const p1 = posById.get(m.parent_id), p2 = posById.get(mid);
+        if (p1 && p2) {
+          const mx = ((p1.cx + p2.cx) / 2).toFixed(1);
+          parts.push(`<path class="chain-curve" d="M${p1.cx.toFixed(1)},${p1.cy.toFixed(1)} C${mx},${p1.cy.toFixed(1)} ${mx},${p2.cy.toFixed(1)} ${p2.cx.toFixed(1)},${p2.cy.toFixed(1)}" fill="none" stroke="var(--ink)" stroke-width="2" opacity="0.85"/>`);
+        }
+      }
+    }
+    for (const [mid, pos] of posById.entries()) {
+      const m = pos.mark, inChain = chainInfo.members.has(mid), op = hasFocus && !inChain ? "0.22" : "1";
+      parts.push(`<g class="viz-mark" data-mark-id="${esc(mid)}" opacity="${op}" style="cursor:pointer;">${inChain ? `<circle cx="${pos.cx.toFixed(1)}" cy="${pos.cy.toFixed(1)}" r="9.5" fill="none" stroke="var(--ink)" stroke-width="1.5"/>` : ""}${shapeSvg(m.shape, pos.cx, pos.cy, inChain ? 6.4 : (m.routine ? 3.8 : 5.0), bg(m.tone), fg(m.tone))}</g>`);
+      if (!m.routine && m.track_id && trackY.has(m.track_id)) {
+        const ty = trackY.get(m.track_id).y + trackH / 2;
+        parts.push(`<g class="viz-mark" data-mark-id="${esc(mid)}" opacity="${op}" style="cursor:pointer;">${shapeSvg(m.shape, pos.cx, ty, inChain ? 4.8 : 3.6, bg(m.tone), fg(m.tone))}</g>`);
+      }
+    }
+
+    const svg = el("timeline-svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = parts.join("");
+    svg.querySelectorAll(".group-toggle").forEach((g) => g.addEventListener("click", () => {
+      const gid = g.getAttribute("data-group-id");
+      if (state.collapsedGroups.has(gid)) state.collapsedGroups.delete(gid); else state.collapsedGroups.add(gid);
+      renderTimeline();
+    }));
+    const bindItem = (node, attr, map) => {
+      const id = node.getAttribute(attr);
+      node.addEventListener("mouseenter", (ev) => {
+        state.hoveredId = id;
+        const item = map.get(id);
+        if (item) showTip(ev, `<strong>${esc(item.label)}</strong><br>${esc(item.summary || "")}`);
+        if (!state.pinnedId) renderInspector(walkChain(map === state.markById ? id : null));
+      });
+      node.addEventListener("mouseleave", () => { hideTip(); if (state.hoveredId === id) state.hoveredId = null; });
+      node.addEventListener("click", (ev) => { ev.stopPropagation(); state.inspectRow = null; state.pinnedId = state.pinnedId === id ? null : id; renderTimeline(); });
+    };
+    svg.querySelectorAll(".viz-mark").forEach((n) => bindItem(n, "data-mark-id", state.markById));
+    svg.querySelectorAll(".viz-span").forEach((n) => bindItem(n, "data-span-id", state.spanById));
+
+    renderSeries(W, padL, padR); renderStrips(W, padL, padR); renderInspector(chainInfo);
+    renderTablesForTab("timeline", el("timeline-tables")); renderEventLog(marks);
+  }
+
+  function renderSeries(W, padL, padR) {
+    const b = state.bundle, card = el("series-card"), active = (b.series || []).filter((s) => s.arm === state.arm || s.arm === "*");
+    if (!active.length) { card.hidden = true; return; }
+    card.hidden = false;
+    const panels = new Map();
+    for (const s of active) { const p = panels.get(s.panel) || { title: s.panel_title, unit: s.unit, list: [] }; p.list.push(s); panels.set(s.panel, p); }
+    const panelH = 96, H = panels.size * panelH + 14, plotW = W - padL - padR, dt = Math.max(state.t1 - state.t0, 1e-3);
+    const xOf = (t) => padL + ((t - state.t0) / dt) * plotW, parts = [];
+    let py = 8;
+    for (const [, pObj] of panels.entries()) {
+      const hIn = panelH - 22, allY = [];
+      for (const s of pObj.list) {
+        for (const pt of s.points || []) if (pt[0] >= state.t0 - dt * 0.05 && pt[0] <= state.t1 + dt * 0.05) allY.push(pt[1]);
+        for (const thr of s.thresholds || []) allY.push(thr.y);
+      }
+      const yMin = allY.length ? Math.min(0, ...allY) : 0, yMax = allY.length ? Math.max(...allY, yMin + 1) : 1;
+      const yOf = (v) => py + 6 + (1 - (v - yMin) / Math.max(yMax - yMin, 1e-6)) * hIn;
+      parts.push(`<rect x="${padL}" y="${py + 4}" width="${plotW}" height="${hIn + 4}" fill="transparent" stroke="var(--grid)"/><text x="8" y="${py + 18}" font-size="11.5" font-weight="600" fill="var(--ink)">${esc(pObj.title)}</text><text x="8" y="${py + 32}" font-size="10.5" fill="var(--muted)">0 – ${yMax.toFixed(yMax >= 10 ? 0 : 1)} ${esc(pObj.unit)}</text>`);
+      pObj.list.forEach((s, idx) => {
+        const col = s.tone === "plain" ? "var(--ink-2)" : fg(s.tone), dash = DASH[s.dash] || "";
+        const clip = (s.points || []).filter((pt) => pt[0] >= state.t0 - dt * 0.1 && pt[0] <= state.t1 + dt * 0.1);
+        const pts = clip.length >= 2 ? clip : (s.points || []);
+        if (pts.length) {
+          let d = "";
+          pts.forEach((pt, i) => {
+            const x = Math.max(padL, Math.min(W - padR, xOf(pt[0]))).toFixed(1), y = yOf(pt[1]).toFixed(1);
+            if (i === 0) d += `M${x},${y}`; else d += s.style === "step" ? `H${x}V${y}` : `L${x},${y}`;
+          });
+          parts.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="${dash}"><title>${esc(s.label)}</title></path>`);
+          const ly = py + 46 + idx * 13;
+          parts.push(`<line x1="8" y1="${ly - 4}" x2="30" y2="${ly - 4}" stroke="${col}" stroke-width="2" stroke-dasharray="${dash}"/><text x="35" y="${ly}" font-size="10.5" fill="var(--ink-2)">${esc(s.label)}</text>`);
+        }
+        for (const thr of s.thresholds || []) parts.push(`<line x1="${padL}" y1="${yOf(thr.y).toFixed(1)}" x2="${W - padR}" y2="${yOf(thr.y).toFixed(1)}" stroke="var(--muted)" stroke-dasharray="4,3" stroke-width="1"><title>${esc(thr.label || "")}</title></line>`);
+      });
+      parts.push(ruleLines(xOf, py + 4, py + hIn + 8, false));
+      py += panelH;
+    }
+    const sSvg = el("series-svg"); sSvg.setAttribute("viewBox", `0 0 ${W} ${H}`); sSvg.innerHTML = parts.join("");
+  }
+
+  function renderStrips(W, padL, padR) {
+    const b = state.bundle, card = el("strips-card"), list = (b.strips || []).filter((s) => s.arm === state.arm || s.arm === "*");
+    if (!list.length) { card.hidden = true; return; }
+    card.hidden = false;
+    const rowH = 15, H = list.length * rowH + 8, plotW = W - padL - padR, dt = Math.max(state.t1 - state.t0, 1e-3);
+    const xOf = (t) => padL + ((t - state.t0) / dt) * plotW, parts = [];
+    list.forEach((s, i) => {
+      const y = 4 + i * rowH, n = s.counts.length, binH = s.bin_h || 1;
+      const lo = Math.max(0, Math.floor((state.t0 - s.t0_h) / binH)), hi = Math.min(n, Math.ceil((state.t1 - s.t0_h) / binH));
+      const step = Math.max(1, Math.ceil((hi - lo) / 360));
+      let maxV = 0;
+      for (let k = lo; k < hi; k += step) { let v = 0; for (let j = k; j < Math.min(hi, k + step); j++) v += s.counts[j]; maxV = Math.max(maxV, v); }
+      parts.push(`<text x="8" y="${y + 11}" font-size="10.5" fill="var(--ink-2)">${esc(s.label)}</text>`);
+      for (let k = lo; k < hi; k += step) {
+        let v = 0;
+        for (let j = k; j < Math.min(hi, k + step); j++) v += s.counts[j];
+        if (!v || !maxV) continue;
+        const a = s.t0_h + k * binH, z = s.t0_h + Math.min(hi, k + step) * binH;
+        const x1 = Math.max(padL, xOf(a)), x2 = Math.min(W - padR, xOf(z));
+        parts.push(`<rect x="${x1.toFixed(1)}" y="${y + 2}" width="${Math.max(0.8, x2 - x1).toFixed(2)}" height="${rowH - 4}" fill="var(--plain)" fill-opacity="${(0.12 + 0.88 * Math.sqrt(v / maxV)).toFixed(2)}" data-strip="${i}" data-a="${a}" data-z="${z}" data-v="${v}"/>`);
+      }
+    });
+    parts.push(ruleLines(xOf, 2, H - 2, false));
+    const svg = el("strips-svg"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = parts.join("");
+    svg.querySelectorAll("[data-strip]").forEach((r) => {
+      r.addEventListener("mouseenter", (ev) => {
+        const s = list[Number(r.getAttribute("data-strip"))], a = Number(r.getAttribute("data-a")), z = Number(r.getAttribute("data-z"));
+        showTip(ev, `<strong>${esc(s.label)}</strong><br>${esc(Number(r.getAttribute("data-v")).toLocaleString())} ${esc(s.unit)} · ${esc(fmtDayHour(a))} → ${z.toFixed(0)} h`);
+      });
+      r.addEventListener("mouseleave", hideTip);
+    });
+  }
+
+  function renderEventLog(marks) {
+    const n = marks.length;
+    el("event-log-count").textContent = n > 200 ? `first 200 of ${n}` : String(n);
+    const tbody = el("event-log-table").querySelector("tbody");
+    if (!tbody) return;
+    tbody.innerHTML = marks.slice(0, 200).map((m) => `<tr class="clickable" data-log-id="${esc(m.id)}"><td>${m.t_h.toFixed(2)} h</td><td>${esc(m.lane)}</td><td>${esc(m.track_id || "–")}</td><td>${esc(m.actor)}</td><td><span class="tone-dot" style="background:${fg(m.tone)}"></span><strong>${esc(m.label)}</strong></td><td>${esc(m.summary)}</td></tr>`).join("");
+    tbody.querySelectorAll("[data-log-id]").forEach((tr) => tr.addEventListener("click", () => { state.inspectRow = null; state.pinnedId = tr.getAttribute("data-log-id"); renderTimeline(); }));
+  }
+
+  const sortVal = (v) => { const f = parseFloat(String(v).replace("−", "-")); return Number.isFinite(f) && /^[−-]?[\d.]/.test(String(v)) ? f : null; };
+
+  function renderTablesForTab(tabName, container) {
+    const b = state.bundle;
+    if (!b) { container.innerHTML = ""; return; }
+    const tables = (b.tables || []).filter((t) => (t.tab || "ledger") === tabName && (t.arm === state.arm || t.arm === "*"));
+    const q = tabName === "timeline" ? "" : state.ledgerSearch.trim().toLowerCase(), toneFilter = tabName === "timeline" ? "all" : state.ledgerTone;
+    const picked = tabName === "timeline" ? state.inspectRow : state.selectedRow;
+    container.innerHTML = tables.map((tbl) => {
+      let rows = (tbl.rows || []).filter((r) => (toneFilter === "all" || r.tone === toneFilter) && (!q || `${r.summary} ${Object.values(r.cells || {}).join(" ")}`.toLowerCase().includes(q)));
+      const sortSpec = state.ledgerSort[tbl.id];
+      if (sortSpec) {
+        const dir = sortSpec.asc ? 1 : -1;
+        rows = [...rows].sort((a, bRow) => {
+          const va = a.cells?.[sortSpec.key] ?? "", vb = bRow.cells?.[sortSpec.key] ?? "", na = sortVal(va), nb = sortVal(vb);
+          return na !== null && nb !== null ? (na - nb) * dir : String(va).localeCompare(String(vb)) * dir;
+        });
+      }
+      const hasJump = tabName !== "timeline" && rows.some((r) => Number.isFinite(r.jump_t_h));
+      const ths = (tbl.columns || []).map((c) => `<th data-sort-table="${esc(tbl.id)}" data-sort-key="${esc(c.key)}" style="text-align:${esc(c.align)};">${esc(c.label)}</th>`).join("") + (hasJump ? `<th>Timeline</th>` : "");
+      const trs = rows.map((r) => {
+        const sel = picked && picked.id === r.id ? "selected" : "";
+        const tds = (tbl.columns || []).map((c, ci) => `<td style="text-align:${esc(c.align)};">${ci === 0 ? `<span class="tone-dot" style="background:${fg(r.tone)}"></span>` : ""}${esc(r.cells?.[c.key] ?? "–")}</td>`).join("");
+        const jTd = hasJump ? `<td>${Number.isFinite(r.jump_t_h) ? `<button type="button" class="crumb-btn" data-jump-th="${r.jump_t_h}" data-jump-track="${esc(r.jump_track_id || "")}">Show →</button>` : ""}</td>` : "";
+        return `<tr class="clickable ${sel}" data-table-id="${esc(tbl.id)}" data-row-id="${esc(r.id)}">${tds}${jTd}</tr>`;
+      }).join("");
+      return `<div class="card"><div class="card-title">${esc(tbl.title)}</div>${tbl.subtitle ? `<div class="card-sub">${esc(tbl.subtitle)}</div>` : ""}${rows.length === 0 ? `<div style="color:var(--muted);padding:6px 0;">${esc(tbl.empty_message)}</div>` : `<div class="scroll-x"><table class="data-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`}</div>`;
+    }).join("");
+    container.querySelectorAll("[data-sort-table]").forEach((th) => th.addEventListener("click", () => {
+      const tid = th.getAttribute("data-sort-table"), key = th.getAttribute("data-sort-key"), prev = state.ledgerSort[tid];
+      state.ledgerSort[tid] = { key, asc: prev && prev.key === key ? !prev.asc : true }; renderTablesForTab(tabName, container);
+    }));
+    container.querySelectorAll("[data-jump-th]").forEach((btn) => btn.addEventListener("click", (ev) => {
+      ev.stopPropagation(); jumpToTimeline(Number(btn.getAttribute("data-jump-th")), btn.getAttribute("data-jump-track") || null);
+    }));
+    container.querySelectorAll("tr[data-row-id]").forEach((tr) => tr.addEventListener("click", () => {
+      const tbl = (b.tables || []).find((x) => x.id === tr.getAttribute("data-table-id"));
+      const row = (tbl?.rows || []).find((x) => x.id === tr.getAttribute("data-row-id")) || null;
+      if (tabName === "timeline") { state.pinnedId = state.hoveredId = null; state.inspectRow = row; renderInspector(walkChain(null)); }
+      else { state.selectedRow = row; renderRowInspector(); }
+      renderTablesForTab(tabName, container);
+    }));
+  }
+
+  function renderRowInspector() {
+    const box = el("ledger-inspector"), r = state.selectedRow;
+    if (!r) { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    box.innerHTML = `<div class="insp-head"><strong>${esc(r.summary || r.id)}</strong><button id="close-ledger-insp" type="button" class="crumb-btn">Close ×</button></div>${rowBodyHtml(r)}`;
+    el("close-ledger-insp").addEventListener("click", () => { state.selectedRow = null; renderRowInspector(); });
+  }
+
+  function jumpToTimeline(tH, trackId) {
+    state.tab = "timeline"; state.highlightTrackId = trackId || null; state.inspectRow = null;
+    const near = Array.from(state.markById.values()).find((m) => Math.abs(m.t_h - tH) < 0.05 && (!trackId || m.track_id === trackId) && !m.routine);
+    if (near) state.pinnedId = near.id;
+    setZoom(tH - 36, tH + 36);
+  }
+
+  function renderInputs() {
+    const b = state.bundle;
+    if (!b) return;
+    renderLegend(visibleMarks());
+    const q = state.inputsSearch.trim().toLowerCase();
+    el("toggle-changed-inputs").textContent = `Changed only: ${state.changedInputsOnly ? "on" : "off"}`;
+    el("toggle-changed-inputs").classList.toggle("active", state.changedInputsOnly);
+    let total = 0, changed = 0;
+    const html = (b.inputs || []).map((grp) => {
+      const flds = (grp.fields || []).filter((f) => (!state.changedInputsOnly || f.changed) && (!q || `${f.key} ${f.description} ${JSON.stringify(f.value)}`.toLowerCase().includes(q)));
+      total += flds.length; changed += flds.filter((f) => f.changed).length;
+      if (!flds.length) return "";
+      const rows = flds.map((f) => `<tr><td><code>${esc(f.key)}</code> ${f.changed ? `<span class="badge-changed" title="Differs from this run's own default">changed</span>` : ""}</td><td><strong>${esc(show(f.value))}</strong>${f.unit ? ` <span style="color:var(--muted);">${esc(f.unit)}</span>` : ""}</td><td style="color:var(--muted);">${esc(show(f.default))}</td><td>${esc(f.description)}</td></tr>`).join("");
+      return `<div class="card"><div class="card-title">${esc(grp.title)} (${flds.length})</div>${grp.note ? `<div class="card-sub">${esc(grp.note)}</div>` : ""}<div class="scroll-x"><table class="data-table"><thead><tr><th>Key</th><th>Value</th><th>Default</th><th>Meaning</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    }).join("");
+    el("inputs-count").textContent = `${total} settings · ${changed} changed`;
+    el("inputs-container").innerHTML = html || `<div class="card">No matching settings.</div>`;
+  }
+
+  function renderActiveView() {
+    renderHeader();
+    const isTl = state.tab === "timeline", isIn = state.tab === "inputs", isTbl = !isTl && !isIn;
+    el("view-timeline").hidden = !isTl; el("view-tables").hidden = !isTbl; el("view-inputs").hidden = !isIn;
+    if (!state.bundle) return;
+    if (isTl) renderTimeline();
+    else if (isIn) renderInputs();
+    else {
+      renderLegend(visibleMarks());
+      const present = new Set((state.bundle.tables || []).filter((t) => (t.tab || "ledger") === state.tab && (t.arm === state.arm || t.arm === "*")).flatMap((t) => (t.rows || []).map((r) => r.tone)));
+      el("ledger-tone-filters").innerHTML = ["all", ...TONES.filter((t) => present.has(t))].map((t) => `<button type="button" class="filter-pill ${state.ledgerTone === t ? "active" : ""}" data-ltone="${t}">${t === "all" ? "All" : `<span class="tone-dot" style="background:${fg(t)}"></span>${esc(toneLabel(t))}`}</button>`).join("");
+      el("ledger-tone-filters").querySelectorAll("[data-ltone]").forEach((btn) => btn.addEventListener("click", () => { state.ledgerTone = btn.getAttribute("data-ltone"); renderActiveView(); }));
+      renderRowInspector(); renderTablesForTab(state.tab, el("tables-container"));
+    }
+  }
+
+  function setStatus(text, isError) {
+    const s = el("run-status");
+    s.textContent = text || ""; s.hidden = !text; s.classList.toggle("error", !!isError);
+  }
+
+  // Empty every view so nothing from the last run stays under a new run's name.
+  function clearView() {
+    state.bundle = null; state.arm = null; state.pinnedId = state.hoveredId = state.selectedRow = state.inspectRow = null;
+    state.markById = new Map(); state.childrenById = new Map(); state.spanById = new Map();
+    for (const id of ["timeline-svg", "series-svg", "strips-svg", "timeline-tables", "tables-container", "inputs-container", "legend-bar", "inspector-card", "quick-zooms", "lane-filters", "actor-filters"]) el(id).innerHTML = "";
+    const tbody = el("event-log-table").querySelector("tbody");
+    if (tbody) tbody.innerHTML = "";
+    el("event-log-count").textContent = "0"; el("zoom-readout").textContent = ""; el("in-view-summary").textContent = "";
+    renderHeader();
+  }
+
+  const validBundle = (bundle, runId) => !!bundle && bundle.schema === SCHEMA && !!bundle.meta && bundle.meta.run_id === runId && Array.isArray(bundle.meta.arms) && bundle.meta.arms.length > 0;
+
+  async function selectRun(runId, wantedSlug) {
+    const entry = state.runs.find((r) => r.run_id === runId);
+    const token = ++state.loadToken;
+    state.runId = runId;
+    if (el("run-select").value !== runId) el("run-select").value = runId;
+    if (!entry) { clearView(); setStatus(`No run ${runId} on this page.`, true); return; }
+    let bundle = state.bundles[runId];
+    if (!bundle) {
+      clearView(); setStatus(`Loading ${entry.label || runId}…`, false);
+      state.loadingId = runId;
+      try {
+        if (typeof fetch !== "function") throw new Error("this page cannot fetch run files");
+        const resp = await fetch(entry.file);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        bundle = await resp.json();
+      } catch (err) {
+        if (token !== state.loadToken) return;
+        state.loadingId = null;
+        clearView(); setStatus(`Could not load ${entry.label || runId}: ${err && err.message ? err.message : err}.`, true);
+        return;
+      }
+      if (token !== state.loadToken) return;  // a later pick won; drop this reply
+      state.loadingId = null;
+    }
+    if (!validBundle(bundle, runId)) {
+      clearView(); setStatus(`Could not load ${entry.label || runId}: the file is not a ${SCHEMA} bundle for this run.`, true);
+      return;
+    }
+    state.bundles[runId] = bundle;
+    setStatus("", false);
+    state.bundle = bundle;
+    const arms = bundle.meta.arms;
+    state.arm = arms.find((a) => armSlug(a) === wantedSlug) || bundle.meta.default_arm || arms[0];
+    state.t0 = bundle.meta.t_start_h; state.t1 = bundle.meta.horizon_h;
+    state.pinnedId = state.hoveredId = state.selectedRow = state.inspectRow = null;
+    state.hiddenLanes.clear(); state.hiddenActors.clear();
+    el("zoom-min").value = "0"; el("zoom-max").value = "1000";
+    indexArmChain(bundle, state.arm); buildFilterPills(); renderActiveView();
+  }
+
+  function setArm(arm) {
+    if (!state.bundle || !state.bundle.meta.arms.includes(arm) || arm === state.arm) return;
+    state.arm = arm; state.pinnedId = state.hoveredId = state.inspectRow = state.selectedRow = null;
+    indexArmChain(state.bundle, state.arm); buildFilterPills(); renderActiveView();
+  }
+
+  // Links: #r-<run id> or #r-<run id>-<arm, "_" written "-">.
+  const hashFor = (runId, arm) => `#r-${runId}${arm ? `-${armSlug(arm)}` : ""}`;
+  function parseHash() {
+    const h = String(location.hash || "").replace(/^#/, "");
+    if (!h.startsWith("r-")) return null;
+    const rest = h.slice(2);
+    const id = state.runs.map((r) => r.run_id).sort((a, b) => b.length - a.length).find((rid) => rest === rid || rest.startsWith(`${rid}-`));
+    return id ? { run: id, slug: rest.length > id.length ? rest.slice(id.length + 1) : null } : { run: rest, slug: null };
+  }
+  function applyHash() {
+    const want = parseHash();
+    if (!want) return state.runs.length ? selectRun(state.runs[0].run_id, null) : null;
+    if (want.run === state.runId && !state.bundle && state.loadingId === want.run) return null;
+    if (want.run === state.runId && state.bundle) {
+      const arm = state.bundle.meta.arms.find((a) => armSlug(a) === want.slug);
+      if (arm) setArm(arm);
+      return null;
+    }
+    return selectRun(want.run, want.slug);
+  }
+  function go(runId, arm) {
+    const h = hashFor(runId, arm);
+    if (location.hash !== h) { try { location.hash = h; } catch (e) { /* a frame may refuse; the view still follows */ } }
+    if (runId === state.runId && state.bundle) setArm(arm); else selectRun(runId, arm ? armSlug(arm) : null);
+  }
+
+  function wireControls() {
+    el("theme-toggle").addEventListener("click", () => {
+      const root = document.documentElement, cur = root.getAttribute("data-theme");
+      const dark = cur ? cur === "dark" : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      root.setAttribute("data-theme", dark ? "light" : "dark");
+    });
+    el("toggle-routine").addEventListener("click", () => { state.showRoutine = !state.showRoutine; renderActiveView(); });
+    el("timeline-search").addEventListener("input", (ev) => { state.search = ev.target.value; renderActiveView(); });
+    const onSlider = () => {
+      const b = state.bundle; if (!b) return;
+      const minT = b.meta.t_start_h, span = Math.max(b.meta.horizon_h - minT, 1e-3), v0 = Number(el("zoom-min").value) / 1000, v1 = Number(el("zoom-max").value) / 1000;
+      state.t0 = minT + Math.min(v0, v1) * span; state.t1 = Math.max(state.t0 + 0.5, minT + Math.max(v0, v1) * span); renderActiveView();
+    };
+    el("zoom-min").addEventListener("input", onSlider); el("zoom-max").addEventListener("input", onSlider);
+    el("ledger-search").addEventListener("input", (ev) => { state.ledgerSearch = ev.target.value; renderActiveView(); });
+    el("toggle-changed-inputs").addEventListener("click", () => { state.changedInputsOnly = !state.changedInputsOnly; renderActiveView(); });
+    el("inputs-search").addEventListener("input", (ev) => { state.inputsSearch = ev.target.value; renderActiveView(); });
+    el("run-select").addEventListener("change", () => go(el("run-select").value, null));
+    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && (state.pinnedId || state.inspectRow)) { state.pinnedId = null; state.inspectRow = null; renderActiveView(); } });
+    window.addEventListener("hashchange", () => { applyHash(); });
+  }
+
+  async function boot() {
+    wireControls();
+    const inlineEl = el("viz-inline-data");
+    try {
+      if (inlineEl && inlineEl.textContent.trim()) { state.manifest = JSON.parse(inlineEl.textContent); state.bundles = state.manifest.bundles || {}; }
+      else state.manifest = await (await fetch("manifest.json")).json();
+    } catch (err) { setStatus(`Could not read the run list: ${err && err.message ? err.message : err}.`, true); return; }
+    if (!state.manifest || state.manifest.schema !== SCHEMA) { setStatus(`The run list is not ${SCHEMA}.`, true); return; }
+    state.runs = state.manifest.runs || [];
+    const tag = (r) => (r.status === "running" ? " (running)" : r.status === "stopped" ? " (stopped)" : r.scored ? "" : " (not scored)");
+    el("run-select").innerHTML = state.runs.map((r) => `<option value="${esc(r.run_id)}">${esc(r.label || r.run_id)}${tag(r)}</option>`).join("");
+    const build = state.manifest.build || {};
+    el("build-foot").textContent = `Viewer build ${build.code_hash || "–"} · built ${build.built_utc || "–"} · ${state.runs.length} runs`;
+    await applyHash();
+  }
+
+  window.__VIZ_APP__ = { state, selectRun, setArm, applyHash, parseHash, hashFor, setZoom, walkChain, jumpToTimeline, renderActiveView, ready: null };
+  window.__VIZ_APP__.ready = boot();
+})();
+</script>
+</body>
+</html>

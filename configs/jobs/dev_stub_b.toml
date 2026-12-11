@@ -1,0 +1,10 @@
+# dev_stub.toml carried on for 1 more day (a continued run). Put dev_stub's job id in
+# continue_from first: scripts/run_jobs.py --ids configs/jobs/dev_stub.toml
+
+[run.job]
+dev = true  # past_work and world_model_tool are built, not signed off
+seed = 12
+days = 1
+arms = ["status_quo", "spc", "commonality", "fixed_script", "agents"]
+explorer = true
+continue_from = ""

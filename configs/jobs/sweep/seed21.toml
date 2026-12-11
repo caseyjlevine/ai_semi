@@ -1,0 +1,6 @@
+# One job of a small sweep (stub model, 1 day).
+
+[run.job]
+seed = 21
+days = 1
+arms = ["status_quo", "spc"]
